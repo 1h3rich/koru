@@ -47,3 +47,24 @@ test('Cycle savings report what was sent and the surplus over the monthly target
   assert.deepEqual(summarizeCycleSavings(movements, '2026-12', cycle, '2026-12-04', 300), { sent: 599.5, withdrawn: 20, net: 579.5, target: 300, surplus: 279.5 })
   assert.deepEqual(summarizeCycleSavings(movements, '2026-12', cycle, '2026-12-04'), { sent: 599.5, withdrawn: 20, net: 579.5, target: null, surplus: null })
 })
+
+test('Correcting an asset stores only the difference as an adjustment', async () => {
+  const { createCryptoCorrection, getCryptoAdjustments } = await import('../src/finance.ts')
+  const movements = [
+    { id: 'a', reserve: 'crypto', action: 'deposit', amount: 100, cryptoAsset: 'BTC', date: '2026-12-01' },
+    { id: 'b', reserve: 'crypto', action: 'deposit', amount: 50, cryptoAsset: 'USDT', date: '2026-12-01' },
+  ]
+  const loss = createCryptoCorrection(movements, 'btc', 96.8, '2026-12-04', 1, 'x')
+  assert.equal(loss.action, 'withdraw')
+  assert.equal(loss.amount, 3.2)
+  assert.equal(loss.adjustment, true)
+  const gain = createCryptoCorrection(movements, 'USDT', 50.4, '2026-12-04', 1, 'y')
+  assert.equal(gain.action, 'deposit')
+  assert.equal(gain.amount, 0.4)
+  const all = [...movements, loss, gain]
+  assert.equal(getCryptoBalances(all).get('BTC'), 96.8)
+  assert.equal(getCryptoBalances(all).get('USDT'), 50.4)
+  assert.equal(getCryptoAdjustments(all), -2.8)
+  assert.equal(createCryptoCorrection(all, 'BTC', 96.8, '2026-12-04', 1, 'z'), null)
+  assert.throws(() => createCryptoCorrection(all, 'BTC', -1, '2026-12-04', 1, 'z'))
+})

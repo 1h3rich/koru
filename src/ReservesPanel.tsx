@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { CalendarIcon, CryptoIcon, EditIcon, MinusIcon, PlusIcon, SavingsIcon, TrashIcon } from './Icons'
-import { DEFAULT_CRYPTO_ASSET, getCryptoAllocation, getCryptoFees, getReserveTotals, normalizeCryptoAsset, splitCryptoLoss } from './finance'
+import { createCryptoCorrection, DEFAULT_CRYPTO_ASSET, getCryptoAdjustments, getCryptoAllocation, getCryptoFees, getReserveTotals, normalizeCryptoAsset, splitCryptoLoss } from './finance'
 import { parseMoneyInput } from './money'
 import type { ReserveAction, ReserveMovement, ReserveType } from './types'
 
@@ -42,6 +42,8 @@ export default function ReservesPanel({ today, movements, onAdd, onDelete, onUpd
   const totals = useMemo(() => getReserveTotals(movements), [movements])
   const cryptoAllocation = useMemo(() => getCryptoAllocation(movements), [movements])
   const cryptoFees = useMemo(() => getCryptoFees(movements), [movements])
+  const cryptoAdjustments = useMemo(() => getCryptoAdjustments(movements), [movements])
+  const [correcting, setCorrecting] = useState<string | null>(null)
   const cryptoAssetOptions = useMemo(() => Array.from(new Set([
     ...suggestedCryptoAssets,
     ...cryptoAllocation.map((allocation) => allocation.asset),
@@ -316,7 +318,13 @@ export default function ReservesPanel({ today, movements, onAdd, onDelete, onUpd
                   <span className="crypto-allocation-icon"><CryptoIcon /></span>
                   <div>
                     <h3 id="crypto-allocation-title">Distribución cripto</h3>
-                    <p>{currency.format(totals.crypto)} en total{cryptoFees > 0 ? ` · ${currency.format(cryptoFees)} perdidos en comisiones y desliz` : ''}</p>
+                    <p>{currency.format(totals.crypto)} en total</p>
+                    {(cryptoFees > 0 || cryptoAdjustments !== 0) && (
+                      <p className="crypto-allocation-losses">
+                        {cryptoFees > 0 && <span>Comisiones y desliz −{currency.format(cryptoFees)}</span>}
+                        {cryptoAdjustments !== 0 && <span className={cryptoAdjustments < 0 ? 'negative' : 'positive'}>Correcciones {cryptoAdjustments > 0 ? '+' : '−'}{currency.format(Math.abs(cryptoAdjustments))}</span>}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <span>{cryptoAllocation.length}</span>
@@ -325,6 +333,8 @@ export default function ReservesPanel({ today, movements, onAdd, onDelete, onUpd
               {cryptoAllocation.length === 0 ? (
                 <p className="crypto-allocation-empty">Añade fondos a USDT, BTC u otro activo para empezar.</p>
               ) : (
+                <>
+                <p className="crypto-allocation-tip">¿No cuadra con tu exchange? Pulsa <b>Corregir</b> e indica cuánto vale ahora. Solo se guarda la diferencia.</p>
                 <ul className="crypto-allocation-list">
                   {cryptoAllocation.map((allocation) => (
                     <li key={allocation.asset}>
@@ -332,13 +342,31 @@ export default function ReservesPanel({ today, movements, onAdd, onDelete, onUpd
                         <strong>{allocation.asset}</strong>
                         <span>{Math.round(allocation.percentage)}%</span>
                         <b>{currency.format(allocation.balance)}</b>
+                        <button type="button" className="crypto-correct-button" aria-expanded={correcting === allocation.asset} onClick={() => setCorrecting(correcting === allocation.asset ? null : allocation.asset)}>
+                          {correcting === allocation.asset ? 'Cerrar' : 'Corregir'}
+                        </button>
                       </div>
                       <div className="crypto-allocation-track" aria-label={`${allocation.asset}: ${Math.round(allocation.percentage)}%`}>
                         <span style={{ width: `${allocation.percentage}%` }} />
                       </div>
+                      {correcting === allocation.asset && (
+                        <CryptoCorrectionForm
+                          key={allocation.asset}
+                          asset={allocation.asset}
+                          balance={allocation.balance}
+                          movements={movements}
+                          today={today}
+                          onSave={(movement) => {
+                            if (!onAdd(movement)) return false
+                            setCorrecting(null)
+                            return true
+                          }}
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>
+                </>
               )}
             </section>
           )}
@@ -354,6 +382,7 @@ export default function ReservesPanel({ today, movements, onAdd, onDelete, onUpd
                   const destination = normalizeCryptoAsset(movement.cryptoAsset)
                   const source = normalizeCryptoAsset(movement.cryptoSourceAsset)
                   const isTrade = movement.action === 'transfer'
+                  const isCorrection = movement.reserve === 'crypto' && movement.adjustment === true
                   return (
                     <li key={movement.id}>
                       <div className={`reserve-history-icon ${movement.reserve}`}>
@@ -362,7 +391,9 @@ export default function ReservesPanel({ today, movements, onAdd, onDelete, onUpd
                       <div className="reserve-history-copy">
                         <strong>{movement.description || (movement.reserve === 'savings' ? 'Ahorro' : isTrade ? `${source} → ${destination}` : destination)}</strong>
                         <span>
-                          {isTrade
+                          {isCorrection
+                            ? `${destination} · Corrección de valor`
+                            : isTrade
                             ? 'Cambio'
                             : `${movement.reserve === 'crypto' ? `${destination} · ` : ''}${movement.action === 'deposit' ? 'Suma' : 'Resta'}`}
                           {movement.fee ? ` · Pérdida ${currency.format(movement.fee)}` : ''}
@@ -372,9 +403,11 @@ export default function ReservesPanel({ today, movements, onAdd, onDelete, onUpd
                       <span className={`reserve-history-amount ${movement.action}`}>
                         {isTrade ? '' : movement.action === 'deposit' ? '+' : '−'}{currency.format(movement.amount)}
                       </span>
+{!isCorrection && (
                       <button type="button" className="icon-button reserve-edit" onClick={() => startEdit(movement)} aria-label={`Editar movimiento de ${movement.reserve === 'savings' ? 'ahorro' : destination}`}>
                         <EditIcon />
                       </button>
+                      )}
                       <button type="button" className="icon-button reserve-delete" onClick={() => onDelete(movement.id)} aria-label={`Eliminar ${isTrade ? `cambio de ${source} a ${destination}` : `movimiento de ${movement.reserve === 'savings' ? 'ahorro' : destination}`}`}>
                         <TrashIcon />
                       </button>
@@ -403,5 +436,49 @@ function CryptoLossPreview({ sent, received }: { sent: string, received: string 
     <p className="crypto-loss-preview">
       Pérdida por comisión o desliz: <b>{currency.format(split.fee)}</b> ({percentage.toLocaleString('es-ES', { maximumFractionDigits: 2 })}%)
     </p>
+  )
+}
+
+function CryptoCorrectionForm({ asset, balance, movements, today, onSave }: { asset: string, balance: number, movements: ReserveMovement[], today: string, onSave: (movement: ReserveMovement) => boolean }) {
+  const [value, setValue] = useState(() => String(Math.round(balance * 100) / 100).replace('.', ','))
+  const [error, setError] = useState('')
+  const parsed = value.trim() ? parseMoneyInput(value) : Number.NaN
+  const valid = Number.isFinite(parsed) && parsed >= 0
+  const difference = valid ? Math.round(parsed * 100) - Math.round(balance * 100) : 0
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!valid) {
+      setError('Introduce un valor igual o mayor que cero.')
+      return
+    }
+    const now = Date.now()
+    const movement = createCryptoCorrection(movements, asset, parsed, today, now, crypto.randomUUID())
+    if (!movement) {
+      setError('Ya coincide. No hace falta corregir nada.')
+      return
+    }
+    if (!onSave(movement)) setError('No se pudo guardar. Inténtalo de nuevo.')
+  }
+
+  return (
+    <form className="crypto-correction-form" onSubmit={save}>
+      <div className="field">
+      <label htmlFor={`crypto-correction-${asset}`}>¿Cuánto vale ahora tu {asset}?</label>
+      <div className="crypto-correction-row">
+        <div className="amount-input">
+          <span>€</span>
+          <input id={`crypto-correction-${asset}`} inputMode="decimal" value={value} onChange={(event) => { setValue(event.target.value); setError('') }} onFocus={(event) => event.currentTarget.select()} autoFocus />
+        </div>
+        <button type="submit" className="primary-button" disabled={!valid || difference === 0}>Guardar</button>
+      </div>
+      </div>
+      <p className={`crypto-correction-preview ${difference < 0 ? 'negative' : difference > 0 ? 'positive' : ''}`} aria-live="polite">
+        {!valid ? 'Escribe el valor actual que ves en tu exchange.'
+          : difference === 0 ? 'Coincide con lo que tienes apuntado.'
+          : `Se apuntará ${difference < 0 ? 'una pérdida' : 'una ganancia'} de ${currency.format(Math.abs(difference) / 100)} en ${asset}.`}
+      </p>
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </form>
   )
 }

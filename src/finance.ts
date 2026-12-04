@@ -150,6 +150,37 @@ export function isLinkedReserveTransaction(transaction: Transaction): boolean {
   return typeof transaction.reserveMovementId === 'string' && transaction.reserveMovementId.length > 0
 }
 
+/**
+ * Builds the movement that brings an asset to the value the user sees in their exchange.
+ * Returns null when the balance already matches.
+ */
+export function createCryptoCorrection(movements: ReserveMovement[], asset: string, realValue: number, date: string, now: number, id: string): ReserveMovement | null {
+  if (!Number.isFinite(realValue) || realValue < 0) throw new Error('El valor debe ser un número igual o mayor que cero.')
+  const normalized = normalizeCryptoAsset(asset)
+  const current = getCryptoBalances(movements).get(normalized) ?? 0
+  const difference = cents(realValue) - cents(current)
+  if (difference === 0) return null
+  return {
+    id,
+    reserve: 'crypto',
+    action: difference > 0 ? 'deposit' : 'withdraw',
+    amount: Math.abs(difference) / 100,
+    adjustment: true,
+    cryptoAsset: normalized,
+    description: '',
+    date,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+/** Net effect of all corrections: negative means value lost through slippage or price. */
+export function getCryptoAdjustments(movements: ReserveMovement[]): number {
+  return movements
+    .filter((movement) => movement.reserve === 'crypto' && movement.adjustment)
+    .reduce((sum, movement) => sum + (movement.action === 'deposit' ? cents(movement.amount) : -cents(movement.amount)), 0) / 100
+}
+
 export function getCryptoFees(movements: ReserveMovement[]): number {
   return movements
     .filter((movement) => movement.reserve === 'crypto')

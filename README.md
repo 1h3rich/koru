@@ -33,6 +33,8 @@ En el resumen, «Enviado a ahorros» muestra lo traspasado al ahorro dentro del 
 
 En criptomonedas, cada movimiento admite «Sale» y «Llega». La diferencia se guarda como pérdida por comisión o desliz y solo reduce el total cripto, nunca el Disponible.
 
+Si el valor de un activo no cuadra con tu exchange, pulsa «Corregir» junto a ese activo en «Distribución cripto» (o «Corregir cripto» en la tarjeta Reservado) y escribe cuánto vale ahora. Koru guarda solo la diferencia como corrección de valor, sin tener que repetir movimientos.
+
 ## Comprobaciones
 
 `npm test` verifica el filtro de signos, 94 valores, respuestas incompletas, tickets y fórmulas del presupuesto. `npm run build` y `npm run lint` comprueban tipos, compilación y estilo. Las pruebas usan respuestas controladas y datos propios; no acreditan la precisión de Gemini para cualquier fotografía.

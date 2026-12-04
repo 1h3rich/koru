@@ -1231,3 +1231,22 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .crypto-loss-preview { margin: -4px 0 0; color: var(--muted); font-size: .74rem; }
 .crypto-loss-preview b { color: var(--red); }
 .crypto-loss-preview.invalid { color: var(--red); }
+
+.crypto-allocation-losses { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 3px 0 0; font-size: .64rem; color: var(--muted); }
+.crypto-allocation-losses .negative { color: var(--red); }
+.crypto-allocation-losses .positive { color: var(--green); }
+.crypto-allocation-tip { margin: 14px 0 0; color: var(--muted); font-size: .68rem; line-height: 1.45; }
+.crypto-allocation-row { grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; }
+.crypto-correct-button { min-height: 32px; padding: 0 10px; color: var(--blue); border: 1px solid var(--line); border-radius: 9px; background: transparent; font-size: .7rem; font-weight: 800; cursor: pointer; }
+.crypto-correct-button[aria-expanded="true"] { color: var(--muted); }
+.crypto-correction-form { display: grid; gap: 8px; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.7); }
+.crypto-correction-form .field { gap: 8px; }
+.crypto-correction-row .amount-input input { width: 100%; }
+.crypto-correction-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.crypto-correction-row .primary-button { min-height: 46px; padding: 0 16px; }
+.crypto-correction-row .primary-button:disabled { opacity: .5; cursor: not-allowed; }
+.crypto-correction-preview { margin: 0; color: var(--muted); font-size: .72rem; line-height: 1.4; }
+.crypto-correction-preview.negative { color: var(--red); }
+.crypto-correction-preview.positive { color: var(--green); }
+:root[data-theme="dark"] .crypto-correction-form { background: rgba(255,255,255,.03); }
+.overview-links { display: flex; flex-wrap: wrap; gap: 0 16px; }

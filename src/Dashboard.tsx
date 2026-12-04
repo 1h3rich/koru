@@ -102,6 +102,14 @@ export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt,
     panel.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  function openCryptoCorrection(event: React.MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault()
+    const panel = document.querySelector<HTMLDetailsElement>('#reserves-panel')
+    if (!panel) return
+    panel.open = true
+    window.requestAnimationFrame(() => document.querySelector('#crypto-allocation-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+
   function openLoans(event: React.MouseEvent<HTMLAnchorElement>) {
     event.preventDefault()
     const panel = document.querySelector<HTMLDetailsElement>('#loans-panel')
@@ -219,7 +227,10 @@ export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt,
               <span><SavingsIcon /> Ahorro {currency.format(reserveTotals.savings)}</span>
               <span><CryptoIcon /> Cripto {currency.format(reserveTotals.crypto)}</span>
             </div>
-            <a href="#reserves-panel" className="overview-manage-link" onClick={openReserves}>Gestionar reservas <span aria-hidden="true">→</span></a>
+            <div className="overview-links">
+              <a href="#reserves-panel" className="overview-manage-link" onClick={openReserves}>Gestionar reservas <span aria-hidden="true">→</span></a>
+              {reserveTotals.crypto > 0 && <a href="#crypto-allocation-title" className="overview-manage-link" onClick={openCryptoCorrection}>Corregir cripto <span aria-hidden="true">→</span></a>}
+            </div>
           </article>
           <article className="overview-card loaned-card">
             <div className="overview-card-heading">

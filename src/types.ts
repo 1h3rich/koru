@@ -176,6 +176,8 @@ export interface ReserveMovement {
   cryptoAsset?: string
   cryptoSourceAsset?: string
   fee?: number
+  /** Correction to match the real value of a crypto asset (slippage, price changes…). */
+  adjustment?: boolean
   description: string
   date: string
   createdAt: number
