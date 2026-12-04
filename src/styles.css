@@ -1208,3 +1208,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 :root[data-theme="dark"] .fixed-expense-actions > button:first-child,
 :root[data-theme="dark"] .savings-history-toolbar button { border-color: #36577d; background: #142238; }
 :root[data-theme="dark"] .savings-history-toolbar button.active { color: #061221; border-color: var(--blue); background: var(--blue); }
+
+.savings-dot { background: var(--blue); }
+.cycle-savings { display: grid; gap: 4px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.cycle-savings > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .74rem; color: var(--muted); font-weight: 650; }
+.cycle-savings > div b { color: var(--ink); font-size: .9rem; }
+.cycle-savings small { color: var(--muted); font-size: .68rem; }
+.cycle-savings p { margin: 0; font-size: .7rem; line-height: 1.4; color: var(--muted); }
+.cycle-savings-surplus b { color: var(--green); }
+.cycle-savings-short b { color: var(--red); }
+.crypto-loss-preview { margin: -4px 0 0; color: var(--muted); font-size: .74rem; }
+.crypto-loss-preview b { color: var(--red); }
+.crypto-loss-preview.invalid { color: var(--red); }

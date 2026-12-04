@@ -54,6 +54,8 @@ function cents(value: number): number {
 export function getAvailableBalance(transactions: Transaction[], loans: Loan[], today?: string, reserveMovements: ReserveMovement[] = []): number {
   const transactionCents = transactions.reduce((total, transaction) => {
     if (today && transaction.date > today) return total
+    // Legacy crypto-fee entries were paid from the crypto balance, not from Disponible.
+    if (isLinkedReserveTransaction(transaction)) return total
     const signedAmount = transaction.type === 'income' ? cents(transaction.amount) : -cents(transaction.amount)
     return total + signedAmount
   }, 0)
@@ -107,7 +109,7 @@ export function getCryptoBalances(movements: ReserveMovement[]): Map<string, num
       }
 
       if (movement.action === 'withdraw') {
-        changeBalance(destination, -movement.amount)
+        changeBalance(destination, -(movement.amount + (movement.fee ?? 0)))
         return
       }
 
@@ -130,6 +132,22 @@ export function getCryptoAllocation(movements: ReserveMovement[]): CryptoAllocat
     balance,
     percentage: total > 0 ? (balance / total) * 100 : 0,
   }))
+}
+
+/**
+ * Splits what left the source and what arrived at the destination into the
+ * stored shape: `amount` is what arrived and `fee` is the loss (commission or slippage).
+ */
+export function splitCryptoLoss(sent: number, received: number | null): { amount: number, fee: number } | null {
+  if (!Number.isFinite(sent) || sent <= 0) return null
+  const sentCents = cents(sent)
+  const receivedCents = received === null ? sentCents : cents(received)
+  if (!Number.isFinite(receivedCents) || receivedCents <= 0 || receivedCents > sentCents) return null
+  return { amount: receivedCents / 100, fee: (sentCents - receivedCents) / 100 }
+}
+
+export function isLinkedReserveTransaction(transaction: Transaction): boolean {
+  return typeof transaction.reserveMovementId === 'string' && transaction.reserveMovementId.length > 0
 }
 
 export function getCryptoFees(movements: ReserveMovement[]): number {

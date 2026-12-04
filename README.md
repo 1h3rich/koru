@@ -29,6 +29,10 @@ En «Gastos fijos» puedes marcar cada cobro como pagado y consultar su historia
 
 «Ahorro a futuro» usa el total de ingresos recurrentes del mes seleccionado y resta la suma de gastos fijos activos. Para un objetivo total, divide el objetivo entre ese margen y redondea hacia arriba a meses completos. La estimación parte de cero y supone que ahorras el margen íntegro cada mes. Los ingresos planificados, las marcas de pago y el objetivo se guardan en la copia cifrada que sincroniza Koru.
 
+En el resumen, «Enviado a ahorros» muestra lo traspasado al ahorro dentro del ciclo actual (envíos menos retiradas). Si tienes un ahorro mensual en «Ahorro a futuro», también indica el excedente sobre ese objetivo. «Disponible» no cambia por esta información.
+
+En criptomonedas, cada movimiento admite «Sale» y «Llega». La diferencia se guarda como pérdida por comisión o desliz y solo reduce el total cripto, nunca el Disponible.
+
 ## Comprobaciones
 
 `npm test` verifica el filtro de signos, 94 valores, respuestas incompletas, tickets y fórmulas del presupuesto. `npm run build` y `npm run lint` comprueban tipos, compilación y estilo. Las pruebas usan respuestas controladas y datos propios; no acreditan la precisión de Gemini para cualquier fotografía.

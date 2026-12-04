@@ -1,6 +1,6 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { CalendarIcon, CryptoIcon, EditIcon, MinusIcon, PlusIcon, SavingsIcon, TrashIcon } from './Icons'
-import { DEFAULT_CRYPTO_ASSET, getCryptoAllocation, getCryptoFees, getReserveTotals, normalizeCryptoAsset } from './finance'
+import { DEFAULT_CRYPTO_ASSET, getCryptoAllocation, getCryptoFees, getReserveTotals, normalizeCryptoAsset, splitCryptoLoss } from './finance'
 import { parseMoneyInput } from './money'
 import type { ReserveAction, ReserveMovement, ReserveType } from './types'
 
@@ -9,28 +9,19 @@ const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 
 const inputDateFormatter = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })
 const suggestedCryptoAssets = ['USDT', 'BTC', 'ETH', 'SOL', 'XRP']
 
-function getLocalDate() {
-  const date = new Date()
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-const today = getLocalDate()
-
 interface ReservesPanelProps {
+  today: string
   movements: ReserveMovement[]
   onAdd: (movement: ReserveMovement) => boolean
   onDelete: (id: string) => void
   onUpdate: (movement: ReserveMovement) => boolean
 }
 
-export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: ReservesPanelProps) {
+export default function ReservesPanel({ today, movements, onAdd, onDelete, onUpdate }: ReservesPanelProps) {
   const [reserve, setReserve] = useState<ReserveType>('savings')
   const [action, setAction] = useState<ReserveAction>('deposit')
   const [amount, setAmount] = useState('')
-  const [fee, setFee] = useState('')
+  const [received, setReceived] = useState('')
   const [cryptoAsset, setCryptoAsset] = useState(DEFAULT_CRYPTO_ASSET)
   const [cryptoSourceAsset, setCryptoSourceAsset] = useState(DEFAULT_CRYPTO_ASSET)
   const [description, setDescription] = useState('')
@@ -38,6 +29,15 @@ export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: 
   const [editing, setEditing] = useState<ReserveMovement | null>(null)
   const [affectsAvailable, setAffectsAvailable] = useState(true)
   const [error, setError] = useState('')
+  const previousToday = useRef(today)
+
+  useEffect(() => {
+    // Keep the default date on the current day when the app stays open across midnight.
+    if (previousToday.current === today) return
+    const stale = previousToday.current
+    previousToday.current = today
+    setMovementDate((current) => current === stale ? today : current)
+  }, [today])
 
   const totals = useMemo(() => getReserveTotals(movements), [movements])
   const cryptoAllocation = useMemo(() => getCryptoAllocation(movements), [movements])
@@ -59,17 +59,20 @@ export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: 
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const numericAmount = parseMoneyInput(amount)
-    const numericFee = fee.trim() ? parseMoneyInput(fee) : 0
+    const sent = parseMoneyInput(amount)
+    const arrived = reserve === 'crypto' && received.trim() ? parseMoneyInput(received) : null
 
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    if (!Number.isFinite(sent) || sent <= 0) {
       setError('Introduce un importe mayor que cero.')
       return
     }
-    if (!Number.isFinite(numericFee) || numericFee < 0) {
-      setError('La comisión no puede ser negativa.')
+    const split = splitCryptoLoss(sent, arrived)
+    if (!split) {
+      setError('Lo que llega debe ser mayor que cero y no puede superar lo que sale.')
       return
     }
+    const numericAmount = split.amount
+    const numericFee = reserve === 'crypto' ? split.fee : 0
 
     const destination = normalizeCryptoAsset(cryptoAsset)
     const source = normalizeCryptoAsset(cryptoSourceAsset)
@@ -85,19 +88,19 @@ export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: 
         return
       }
       const sourceBalance = validationAllocation.find((allocation) => allocation.asset === source)?.balance ?? 0
-      if (numericAmount + numericFee > sourceBalance) {
-        setError(`En ${source} tienes ${currency.format(sourceBalance)}. La compra y la comisión no pueden superarlo.`)
+      if (sent > sourceBalance + 0.005) {
+        setError(`En ${source} tienes ${currency.format(sourceBalance)}. Lo que sale no puede superarlo.`)
         return
       }
     } else {
       const currentBalance = validationTotals[reserve]
-      if (action === 'withdraw' && numericAmount > currentBalance) {
+      if (action === 'withdraw' && sent > currentBalance + 0.005) {
         setError(`No puedes retirar más de ${currency.format(currentBalance)}.`)
         return
       }
       if (reserve === 'crypto' && action === 'withdraw') {
         const assetBalance = validationAllocation.find((allocation) => allocation.asset === destination)?.balance ?? 0
-        if (numericAmount > assetBalance) {
+        if (sent > assetBalance + 0.005) {
           setError(`En ${destination} tienes ${currency.format(assetBalance)}.`)
           return
         }
@@ -113,7 +116,7 @@ export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: 
       affectsAvailable: reserve === 'savings' ? affectsAvailable : undefined,
       cryptoAsset: reserve === 'crypto' ? destination : undefined,
       cryptoSourceAsset: action === 'transfer' ? source : undefined,
-      fee: action === 'transfer' && numericFee > 0 ? numericFee : undefined,
+      fee: numericFee > 0 ? numericFee : undefined,
       description: description.trim(),
       date: movementDate,
       createdAt: editing?.createdAt ?? now,
@@ -121,7 +124,7 @@ export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: 
     }
     if (!(editing ? onUpdate(nextMovement) : onAdd(nextMovement))) return
     setAmount('')
-    setFee('')
+    setReceived('')
     setDescription('')
     setMovementDate(today)
     setEditing(null)
@@ -134,8 +137,9 @@ export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: 
     setAffectsAvailable(movement.reserve === 'crypto' || movement.affectsAvailable === true)
     setReserve(movement.reserve)
     setAction(movement.action)
-    setAmount(String(movement.amount).replace('.', ','))
-    setFee(movement.fee ? String(movement.fee).replace('.', ',') : '')
+    const sentCents = Math.round(movement.amount * 100) + Math.round((movement.fee ?? 0) * 100)
+    setAmount(String(sentCents / 100).replace('.', ','))
+    setReceived(movement.fee ? String(movement.amount).replace('.', ',') : '')
     setCryptoAsset(normalizeCryptoAsset(movement.cryptoAsset))
     setCryptoSourceAsset(normalizeCryptoAsset(movement.cryptoSourceAsset))
     setDescription(movement.description)
@@ -148,7 +152,7 @@ export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: 
     setEditing(null)
     setAffectsAvailable(true)
     setAmount('')
-    setFee('')
+    setReceived('')
     setDescription('')
     setMovementDate(today)
     setError('')
@@ -244,35 +248,46 @@ export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: 
             {cryptoAssetOptions.map((asset) => <option key={asset} value={asset} />)}
           </datalist>
 
-          <div className="reserve-form-row">
-            <div className="field">
-              <label htmlFor="reserve-amount">{action === 'transfer' ? 'Importe que compras' : 'Importe'}</label>
-              <div className="amount-input">
-                <span>€</span>
-                <input id="reserve-amount" inputMode="text" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0,00" required />
-              </div>
-            </div>
-            {action === 'transfer' ? (
-              <div className="field">
-                <label htmlFor="crypto-fee">Comisión <span>(opcional)</span></label>
-                <div className="amount-input">
-                  <span>€</span>
-                  <input id="crypto-fee" inputMode="text" value={fee} onChange={(event) => setFee(event.target.value)} placeholder="0,00" />
+          {reserve === 'crypto' ? (
+            <>
+              <div className="reserve-form-row">
+                <div className="field">
+                  <label htmlFor="reserve-amount">{action === 'deposit' ? 'Envías' : action === 'withdraw' ? `Sale de ${normalizeCryptoAsset(cryptoAsset)}` : `Sale de ${cryptoSourceAsset}`}</label>
+                  <div className="amount-input">
+                    <span>€</span>
+                    <input id="reserve-amount" inputMode="text" value={amount} onChange={(event) => { setAmount(event.target.value); setError('') }} placeholder="0,00" required />
+                  </div>
+                </div>
+                <div className="field">
+                  <label htmlFor="crypto-received">{action === 'withdraw' ? 'Te llega' : `Llega a ${normalizeCryptoAsset(cryptoAsset)}`} <span>(opcional)</span></label>
+                  <div className="amount-input">
+                    <span>€</span>
+                    <input id="crypto-received" inputMode="text" value={received} onChange={(event) => { setReceived(event.target.value); setError('') }} placeholder={amount || '0,00'} />
+                  </div>
                 </div>
               </div>
-            ) : (
+              <CryptoLossPreview sent={amount} received={received} />
+              <div className="field trade-note-field">
+                <label htmlFor="reserve-description">Nota <span>(opcional)</span></label>
+                <input id="reserve-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder={action === 'transfer' ? 'Ej. compra periódica' : 'Ej. desde el banco'} maxLength={80} />
+                <small>{action === 'withdraw'
+                  ? 'La comisión o el desliz se descuentan del activo, no de tu Disponible.'
+                  : 'Si llega menos de lo que sale, la diferencia se apunta como pérdida por comisión o desliz y solo reduce el total cripto.'}</small>
+              </div>
+            </>
+          ) : (
+            <div className="reserve-form-row">
+              <div className="field">
+                <label htmlFor="reserve-amount">Importe</label>
+                <div className="amount-input">
+                  <span>€</span>
+                  <input id="reserve-amount" inputMode="text" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0,00" required />
+                </div>
+              </div>
               <div className="field">
                 <label htmlFor="reserve-description">Nota <span>(opcional)</span></label>
                 <input id="reserve-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Ej. fondo de emergencia" maxLength={80} />
               </div>
-            )}
-          </div>
-
-          {action === 'transfer' && (
-            <div className="field trade-note-field">
-              <label htmlFor="reserve-description">Nota <span>(opcional)</span></label>
-              <input id="reserve-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Ej. compra periódica" maxLength={80} />
-              <small>La comisión se descuenta del activo de origen y reduce el total cripto.</small>
             </div>
           )}
 
@@ -301,7 +316,7 @@ export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: 
                   <span className="crypto-allocation-icon"><CryptoIcon /></span>
                   <div>
                     <h3 id="crypto-allocation-title">Distribución cripto</h3>
-                    <p>{currency.format(totals.crypto)} en total{cryptoFees > 0 ? ` · ${currency.format(cryptoFees)} en comisiones` : ''}</p>
+                    <p>{currency.format(totals.crypto)} en total{cryptoFees > 0 ? ` · ${currency.format(cryptoFees)} perdidos en comisiones y desliz` : ''}</p>
                   </div>
                 </div>
                 <span>{cryptoAllocation.length}</span>
@@ -348,8 +363,9 @@ export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: 
                         <strong>{movement.description || (movement.reserve === 'savings' ? 'Ahorro' : isTrade ? `${source} → ${destination}` : destination)}</strong>
                         <span>
                           {isTrade
-                            ? `Cambio${movement.fee ? ` · Comisión ${currency.format(movement.fee)}` : ''}`
+                            ? 'Cambio'
                             : `${movement.reserve === 'crypto' ? `${destination} · ` : ''}${movement.action === 'deposit' ? 'Suma' : 'Resta'}`}
+                          {movement.fee ? ` · Pérdida ${currency.format(movement.fee)}` : ''}
                           {' · '}{dateFormatter.format(new Date(`${movement.date}T12:00:00`))}
                         </span>
                       </div>
@@ -372,5 +388,20 @@ export default function ReservesPanel({ movements, onAdd, onDelete, onUpdate }: 
         </div>
       </div>
     </details>
+  )
+}
+
+function CryptoLossPreview({ sent, received }: { sent: string, received: string }) {
+  if (!received.trim()) return null
+  const sentValue = parseMoneyInput(sent)
+  const receivedValue = parseMoneyInput(received)
+  const split = splitCryptoLoss(sentValue, receivedValue)
+  if (!split) return <p className="crypto-loss-preview invalid">Lo que llega no puede superar lo que sale.</p>
+  if (split.fee === 0) return <p className="crypto-loss-preview">Sin pérdida.</p>
+  const percentage = (split.fee / sentValue) * 100
+  return (
+    <p className="crypto-loss-preview">
+      Pérdida por comisión o desliz: <b>{currency.format(split.fee)}</b> ({percentage.toLocaleString('es-ES', { maximumFractionDigits: 2 })}%)
+    </p>
   )
 }

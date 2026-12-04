@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import AuthScreen from './AuthScreen'
 import type { BackupData } from './BackupPanel'
 import Dashboard from './Dashboard'
-import { calculateBalanceAdjustment, getAvailableBalance, normalizeCryptoAsset } from './finance'
+import { calculateBalanceAdjustment, getAvailableBalance } from './finance'
 import { fixedPaymentMovementId, recordIncomeReceipt, undoIncomeReceipt, validMonthlyBudget, withFixedPaymentMovements } from './monthlyBudget'
 import { closeSession, isSessionOpen, loadFixedExpenses, loadFutureSavingsPlan, loadLoans, loadMonthlyBudget, loadReserveMovements, loadTransactionDraftRecord, loadTransactions, saveTransactionDraftRecord, syncFromCloud, syncToCloud, type CloudSnapshot } from './storage'
 import type { AppFeedback, ConfirmIncomeReceipt, FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, SyncStatus, ThemePreference, Transaction, TransactionFormDraftData, TransactionFormDraftRecord } from './types'
@@ -224,23 +224,10 @@ export default function App() {
 
   function addReserveMovement(movement: ReserveMovement) {
     const nextReserves = [movement, ...reserveMovements]
-    const nextTransactions = movement.action === 'transfer' && movement.fee
-      ? [{
-          id: `crypto-fee-${movement.id}`,
-          type: 'expense' as const,
-          amount: movement.fee,
-          category: 'Comisiones cripto',
-          date: movement.date,
-          description: `${normalizeCryptoAsset(movement.cryptoSourceAsset)} → ${normalizeCryptoAsset(movement.cryptoAsset)}`,
-          createdAt: movement.createdAt,
-          updatedAt: movement.updatedAt ?? movement.createdAt,
-          reserveMovementId: movement.id,
-        }, ...transactions]
-      : transactions
+    // Crypto fees and slippage are paid from the crypto balance itself, never from Disponible.
     const message = movement.affectsAvailable ? 'Traspaso de ahorro guardado y sincronizado'
       : movement.action === 'transfer' ? 'Cambio de criptomonedas guardado' : 'Reserva actualizada y sincronizada'
-    if (!sync(nextTransactions, nextReserves, loans, message)) return false
-    setTransactions(nextTransactions)
+    if (!sync(transactions, nextReserves, loans, message)) return false
     setReserveMovements(nextReserves)
     return true
   }
@@ -255,26 +242,13 @@ export default function App() {
 
   function updateReserveMovement(movement: ReserveMovement) {
     const nextReserves = reserveMovements.map((current) => current.id === movement.id ? movement : current)
-    const withoutLinkedFee = transactions.filter((transaction) => transaction.reserveMovementId !== movement.id)
-    const previousFee = transactions.find((transaction) => transaction.reserveMovementId === movement.id)
-    const nextTransactions = movement.action === 'transfer' && movement.fee
-      ? [{
-          id: previousFee?.id ?? `crypto-fee-${movement.id}`,
-          type: 'expense' as const,
-          amount: movement.fee,
-          category: 'Comisiones cripto',
-          date: movement.date,
-          description: `${normalizeCryptoAsset(movement.cryptoSourceAsset)} → ${normalizeCryptoAsset(movement.cryptoAsset)}`,
-          createdAt: previousFee?.createdAt ?? movement.createdAt,
-          updatedAt: Date.now(),
-          reserveMovementId: movement.id,
-        }, ...withoutLinkedFee]
-      : withoutLinkedFee
+    const nextTransactions = transactions.filter((transaction) => transaction.reserveMovementId !== movement.id)
     if (!sync(nextTransactions, nextReserves, loans, 'Movimiento de reserva actualizado')) return false
     setTransactions(nextTransactions)
     setReserveMovements(nextReserves)
     return true
   }
+
 
 
   function saveLoan(loan: Loan) {

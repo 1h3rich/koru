@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import DecimalInput from './DecimalInput'
 import { ArrowDownIcon, ArrowUpIcon, CalendarIcon, CameraIcon, ImageIcon, PlusIcon, ReceiptIcon, TrashIcon } from './Icons'
 import { readPurchaseAmountsWithGemini, readReceiptWithGemini } from './gemini'
@@ -13,26 +13,18 @@ const categories: Record<TransactionType, string[]> = {
   expense: ['Vivienda', 'Alimentación', 'Transporte', 'Ocio', 'Salud', 'Suscripciones', 'Otros gastos'],
 }
 
-function getLocalDate() {
-  const date = new Date()
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-const today = getLocalDate()
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
 const currency = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 const MAX_PURCHASE_PHOTOS = 3
 
 interface TransactionFormProps {
+  today: string
   onAdd: (transaction: Transaction) => boolean | void
   savedDraft: TransactionFormDraftData | null
   onDraftChange: (draft: TransactionFormDraftData | null) => void
 }
 
-export default function TransactionForm({ onAdd, savedDraft, onDraftChange }: TransactionFormProps) {
+export default function TransactionForm({ today, onAdd, savedDraft, onDraftChange }: TransactionFormProps) {
   const emptyDraft: TransactionDraft = {
     type: 'expense',
     amount: '',
@@ -53,6 +45,15 @@ export default function TransactionForm({ onAdd, savedDraft, onDraftChange }: Tr
   const [batchError, setBatchError] = useState('')
   const [batchNotice, setBatchNotice] = useState('')
   const [error, setError] = useState('')
+  const previousToday = useRef(today)
+
+  useEffect(() => {
+    // A PWA can stay open for days: move the default date forward unless the user picked another one.
+    if (previousToday.current === today) return
+    const stale = previousToday.current
+    previousToday.current = today
+    setDraft((current) => current.date === stale ? { ...current, date: today } : current)
+  }, [today])
 
   const availableCategories = useMemo(() => categories[draft.type], [draft.type])
   const receiptItemsTotal = receipt?.items.reduce((sum, item) => sum + item.price, 0) ?? 0
@@ -296,7 +297,7 @@ export default function TransactionForm({ onAdd, savedDraft, onDraftChange }: Tr
       setError('No se pudo guardar. Elimina alguna foto o libera espacio y vuelve a intentarlo.')
       return
     }
-    setDraft((current) => ({ ...current, amount: '', description: '' }))
+    setDraft((current) => ({ ...current, amount: '', description: '', date: today }))
     setReceipt(null)
     setPurchaseBatch(null)
     setPhotos([])

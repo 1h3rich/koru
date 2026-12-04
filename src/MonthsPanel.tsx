@@ -2,8 +2,8 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { CalendarIcon, TrashIcon } from './Icons'
 import MonthPicker from './MonthPicker'
 import MonthlyIncomeSources from './MonthlyIncomeSources'
-import { defaultMonthCycle, getBudgetMonth, moveMonth, summarizeBudgetMonth, validMonthCutoff } from './monthlyBudget'
-import type { ConfirmIncomeReceipt, MonthCycle, MonthlyBudget, Transaction } from './types'
+import { defaultMonthCycle, getBudgetMonth, moveMonth, summarizeBudgetMonth, summarizeCycleSavings, validMonthCutoff } from './monthlyBudget'
+import type { ConfirmIncomeReceipt, MonthCycle, MonthlyBudget, ReserveMovement, Transaction } from './types'
 
 const currency = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 const dateLabel = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -13,17 +13,19 @@ interface Props {
   budget: MonthlyBudget
   today: string
   transactions: Transaction[]
+  reserveMovements: ReserveMovement[]
   onSave: (changes: MonthlyBudget, message: string) => boolean
   onConfirm: (request: ConfirmIncomeReceipt) => boolean
   onUndo: (id: string) => boolean
 }
 
-export default function MonthsPanel({ budget, today, transactions, onSave, onConfirm, onUndo }: Props) {
+export default function MonthsPanel({ budget, today, transactions, reserveMovements, onSave, onConfirm, onUndo }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const cycle = budget.cycle ?? defaultMonthCycle
   const month = selected ?? getBudgetMonth(today, cycle)
   const summary = useMemo(() => summarizeBudgetMonth(transactions, month, budget, today), [transactions, month, budget, today])
   const { sources } = summary.incomeDetails
+  const savings = useMemo(() => summarizeCycleSavings(reserveMovements, month, cycle, today), [reserveMovements, month, cycle, today])
 
   return (
     <details className="panel months-panel">
@@ -45,6 +47,7 @@ export default function MonthsPanel({ budget, today, transactions, onSave, onCon
         <dl className="month-totals">
           <div><dt>Nóminas y recurrentes cobrados</dt><dd>{currency.format(summary.income)}</dd></div>
           <div><dt>Gastos registrados</dt><dd>{currency.format(summary.expenses)}</dd></div>
+          <div><dt>Enviado a ahorros</dt><dd>{currency.format(savings.net)}</dd></div>
           <div className="month-difference"><dt>Diferencia</dt><dd className={summary.difference < 0 ? 'negative' : ''}>{currency.format(summary.difference)}</dd></div>
         </dl>
         <MonthlyIncomeSources key={month} month={month} today={today} sources={sources} transactions={transactions} receipts={summary.receipts} onSave={onSave} onConfirm={onConfirm} onUndo={onUndo} />

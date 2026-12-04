@@ -11,15 +11,17 @@ import FixedExpensesPanel from './FixedExpensesPanel'
 import MonthsPanel from './MonthsPanel'
 import MonthPicker from './MonthPicker'
 import CsvImportPanel from './CsvImportPanel'
-import { getAvailableBalance, getLoanOutstanding, getReserveTotals } from './finance'
+import { getAvailableBalance, getLoanOutstanding, getReserveTotals, isLinkedReserveTransaction } from './finance'
 import { getPurchaseBatchSources } from './purchaseBatch'
-import { defaultMonthCycle, entriesInBudgetPeriod, fixedPaymentMovementId, getBudgetMonth, getFixedExpenseNotices, getMonthPeriod, withFixedPaymentMovements } from './monthlyBudget'
+import { defaultMonthCycle, entriesInBudgetPeriod, fixedPaymentMovementId, getBudgetMonth, getFixedExpenseNotices, getMonthPeriod, summarizeCycleSavings, withFixedPaymentMovements } from './monthlyBudget'
 import type { AppFeedback, ConfirmIncomeReceipt, FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, SyncStatus, ThemePreference, Transaction, TransactionFormDraftData, TransactionType } from './types'
 
 type Filter = 'all' | TransactionType
 
 const currency = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })
+const shortDateFormatter = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const cycleMonthFormatter = new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'UTC' })
 
 interface DashboardProps {
   transactions: Transaction[]
@@ -64,7 +66,9 @@ export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt,
   const cycle = monthlyBudget.cycle ?? defaultMonthCycle
   const currentMonth = getBudgetMonth(today, cycle)
   const currentPeriod = getMonthPeriod(currentMonth, cycle)
-  const ledger = useMemo(() => withFixedPaymentMovements(transactions, monthlyBudget), [transactions, monthlyBudget])
+  // Legacy crypto-fee entries were paid from the crypto balance, so they stay out of Disponible and the cycle.
+  const ledger = useMemo(() => withFixedPaymentMovements(transactions.filter((item) => !isLinkedReserveTransaction(item)), monthlyBudget), [transactions, monthlyBudget])
+  const cycleSavings = useMemo(() => summarizeCycleSavings(reserveMovements, currentMonth, cycle, today, futureSavings?.monthlySaving ?? null), [reserveMovements, currentMonth, cycle, today, futureSavings])
   const currentTransactions = useMemo(() => entriesInBudgetPeriod(ledger, currentMonth, cycle, today, (item) => item.date), [ledger, currentMonth, cycle, today])
   const selectedTransactions = useMemo(() => historyMonth && historyMonth !== currentMonth
     ? entriesInBudgetPeriod(ledger, historyMonth, cycle, today, (item) => item.date)
@@ -161,11 +165,23 @@ export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt,
               <span>Disponible</span>
             </div>
             <strong className={balance < 0 ? 'negative' : ''}>{currency.format(balance)}</strong>
-            <small className="available-period">Ciclo desde el {dateFormatter.format(new Date(`${currentPeriod.start}T12:00:00`))}</small>
+            <small className="available-period">Ciclo de {cycleMonthFormatter.format(new Date(`${currentMonth}-01T00:00:00Z`))} · {shortDateFormatter.format(new Date(`${currentPeriod.start}T00:00:00Z`))} – {shortDateFormatter.format(new Date(`${currentPeriod.end}T00:00:00Z`))}</small>
             <div className="overview-breakdown">
               <span><i className="dot income-dot" /> Ingresos {currency.format(cycleTotals.income)}</span>
               <span><i className="dot expense-dot" /> Gastos {currency.format(cycleTotals.expense)}</span>
+              <span><i className="dot savings-dot" /> Enviado a ahorros {currency.format(cycleSavings.net)}</span>
             </div>
+            {(cycleSavings.sent > 0 || cycleSavings.target !== null) && (
+              <div className="cycle-savings">
+                <div><span>Ahorrado este ciclo</span><b>{currency.format(cycleSavings.net)}</b></div>
+                {cycleSavings.withdrawn > 0 && <small>{currency.format(cycleSavings.sent)} enviados · {currency.format(cycleSavings.withdrawn)} retirados</small>}
+                {cycleSavings.target !== null && cycleSavings.surplus !== null && (
+                  cycleSavings.surplus >= 0
+                    ? <p className="cycle-savings-surplus">Objetivo {currency.format(cycleSavings.target)} cumplido · <b>+{currency.format(cycleSavings.surplus)} de excedente</b>. Puedes sacar hasta esa cantidad sin bajar de tu objetivo.</p>
+                    : <p className="cycle-savings-short">Te faltan <b>{currency.format(-cycleSavings.surplus)}</b> para tu objetivo de {currency.format(cycleSavings.target)}.</p>
+                )}
+              </div>
+            )}
             <div className="overview-progress-label"><span>Ingresos gastados</span><b>{Math.round(ratio)}%</b></div>
             <div className="progress-track"><span style={{ width: `${ratio}%` }} /></div>
           </article>
@@ -207,10 +223,11 @@ export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt,
                 </ul>
               </details>
             )}
-            <MonthsPanel budget={monthlyBudget} today={today} transactions={ledger} onSave={onSaveMonthlyBudget} onConfirm={onConfirmIncomeReceipt} onUndo={onCancelIncomeReceipt} />
-            <TransactionForm onAdd={onAdd} savedDraft={transactionDraft} onDraftChange={onTransactionDraftChange} />
+            <MonthsPanel budget={monthlyBudget} today={today} transactions={ledger} reserveMovements={reserveMovements} onSave={onSaveMonthlyBudget} onConfirm={onConfirmIncomeReceipt} onUndo={onCancelIncomeReceipt} />
+            <TransactionForm today={today} onAdd={onAdd} savedDraft={transactionDraft} onDraftChange={onTransactionDraftChange} />
             <CsvImportPanel onImport={onImportCsv} />
             <ReservesPanel
+              today={today}
               movements={reserveMovements}
               onAdd={onAddReserveMovement}
               onDelete={onDeleteReserveMovement}

@@ -1,4 +1,4 @@
-import type { ConfirmIncomeReceipt, FixedExpense, FixedExpensePayment, IncomePayday, MonthCutoff, MonthCycle, MonthlyBudget, MonthlyIncome, MonthlyIncomeSource, ScheduledIncome, Transaction } from './types'
+import type { ConfirmIncomeReceipt, FixedExpense, FixedExpensePayment, IncomePayday, MonthCutoff, MonthCycle, MonthlyBudget, MonthlyIncome, MonthlyIncomeSource, ReserveMovement, ScheduledIncome, Transaction } from './types'
 
 const monthFormat = /^\d{4}-(0[1-9]|1[0-2])$/
 const dateFormat = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
@@ -134,6 +134,29 @@ export function entriesInBudgetPeriod<T>(entries: T[], month: string, cycle: Mon
     const date = dateOf(entry)
     return date >= start && date < endExclusive && date <= today
   })
+}
+
+/**
+ * Money moved to the savings reserve during one budget cycle. Disponible is untouched;
+ * this only reports what was sent, what came back and how it compares with the monthly target.
+ */
+export function summarizeCycleSavings(movements: ReserveMovement[], month: string, cycle: MonthCycle, today: string, monthlyTarget: number | null = null) {
+  const inPeriod = entriesInBudgetPeriod(movements.filter((movement) => movement.reserve === 'savings' && Number.isFinite(movement.amount) && movement.amount > 0), month, cycle, today, (movement) => movement.date)
+  let sentCents = 0
+  let withdrawnCents = 0
+  for (const movement of inPeriod) {
+    if (movement.action === 'deposit') sentCents += Math.round(movement.amount * 100)
+    else if (movement.action === 'withdraw') withdrawnCents += Math.round(movement.amount * 100)
+  }
+  const netCents = sentCents - withdrawnCents
+  const targetCents = monthlyTarget !== null && Number.isFinite(monthlyTarget) && monthlyTarget > 0 ? Math.round(monthlyTarget * 100) : null
+  return {
+    sent: sentCents / 100,
+    withdrawn: withdrawnCents / 100,
+    net: netCents / 100,
+    target: targetCents === null ? null : targetCents / 100,
+    surplus: targetCents === null ? null : (netCents - targetCents) / 100,
+  }
 }
 
 export function getMonthlyIncomeDetails(month: string, budget: MonthlyBudget) {
