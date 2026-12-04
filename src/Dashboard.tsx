@@ -169,21 +169,45 @@ export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt,
             <div className="overview-breakdown">
               <span><i className="dot income-dot" /> Ingresos {currency.format(cycleTotals.income)}</span>
               <span><i className="dot expense-dot" /> Gastos {currency.format(cycleTotals.expense)}</span>
-              <span><i className="dot savings-dot" /> Enviado a ahorros {currency.format(cycleSavings.net)}</span>
             </div>
-            {(cycleSavings.sent > 0 || cycleSavings.target !== null) && (
-              <div className="cycle-savings">
-                <div><span>Ahorrado este ciclo</span><b>{currency.format(cycleSavings.net)}</b></div>
-                {cycleSavings.withdrawn > 0 && <small>{currency.format(cycleSavings.sent)} enviados · {currency.format(cycleSavings.withdrawn)} retirados</small>}
-                {cycleSavings.target !== null && cycleSavings.surplus !== null && (
-                  cycleSavings.surplus >= 0
-                    ? <p className="cycle-savings-surplus">Objetivo {currency.format(cycleSavings.target)} cumplido · <b>+{currency.format(cycleSavings.surplus)} de excedente</b>. Puedes sacar hasta esa cantidad sin bajar de tu objetivo.</p>
-                    : <p className="cycle-savings-short">Te faltan <b>{currency.format(-cycleSavings.surplus)}</b> para tu objetivo de {currency.format(cycleSavings.target)}.</p>
-                )}
-              </div>
-            )}
             <div className="overview-progress-label"><span>Ingresos gastados</span><b>{Math.round(ratio)}%</b></div>
             <div className="progress-track"><span style={{ width: `${ratio}%` }} /></div>
+          </article>
+          <article className="overview-card cycle-savings-card" aria-label="Ahorro de este ciclo">
+            <div className="cycle-savings-main">
+              <div className="overview-card-heading">
+                <div className="overview-icon"><SavingsIcon /></div>
+                <span>Enviado a ahorros</span>
+              </div>
+              <strong>{currency.format(cycleSavings.net)}</strong>
+              <small>
+                {cycleSavings.withdrawn > 0
+                  ? `${currency.format(cycleSavings.sent)} enviados · ${currency.format(cycleSavings.withdrawn)} retirados`
+                  : 'En este ciclo'}
+              </small>
+            </div>
+            {cycleSavings.target !== null && cycleSavings.surplus !== null ? (
+              <div className="cycle-savings-goal">
+                <div className="overview-progress-label">
+                  <span>Objetivo {currency.format(cycleSavings.target)}</span>
+                  <b>{Math.round(Math.max(0, cycleSavings.net) / cycleSavings.target * 100)}%</b>
+                </div>
+                <div className="progress-track"><span style={{ width: `${Math.min(100, Math.max(0, cycleSavings.net) / cycleSavings.target * 100)}%` }} /></div>
+                {cycleSavings.surplus >= 0 ? (
+                  <p className="cycle-savings-status surplus">
+                    <b>+{currency.format(cycleSavings.surplus)}</b>
+                    <span>de excedente: puedes sacarlo sin bajar de tu objetivo</span>
+                  </p>
+                ) : (
+                  <p className="cycle-savings-status short">
+                    <b>{currency.format(-cycleSavings.surplus)}</b>
+                    <span>te faltan para tu objetivo</span>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="cycle-savings-hint">Pon un ahorro mensual en «Ahorro a futuro» para ver tu excedente.</p>
+            )}
           </article>
           <article className="overview-card reserved-card">
             <div className="overview-card-heading">

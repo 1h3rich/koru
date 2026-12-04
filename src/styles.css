@@ -1209,14 +1209,25 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 :root[data-theme="dark"] .savings-history-toolbar button { border-color: #36577d; background: #142238; }
 :root[data-theme="dark"] .savings-history-toolbar button.active { color: #061221; border-color: var(--blue); background: var(--blue); }
 
-.savings-dot { background: var(--blue); }
-.cycle-savings { display: grid; gap: 4px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
-.cycle-savings > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .74rem; color: var(--muted); font-weight: 650; }
-.cycle-savings > div b { color: var(--ink); font-size: .9rem; }
-.cycle-savings small { color: var(--muted); font-size: .68rem; }
-.cycle-savings p { margin: 0; font-size: .7rem; line-height: 1.4; color: var(--muted); }
-.cycle-savings-surplus b { color: var(--green); }
-.cycle-savings-short b { color: var(--red); }
+.cycle-savings-card { grid-column: 1 / -1; order: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 16px 32px; min-height: 0; }
+.cycle-savings-main { min-width: 0; }
+.cycle-savings-main > strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Georgia, serif; font-size: clamp(1.65rem, 3vw, 2.25rem); font-weight: 400; letter-spacing: -.04em; }
+.cycle-savings-main > small { display: block; margin-top: 4px; color: var(--muted); font-size: .72rem; }
+.cycle-savings-goal { min-width: 0; }
+.cycle-savings-goal .overview-progress-label { margin-top: 0; }
+.cycle-savings-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 12px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.4; }
+.cycle-savings-status b { font-size: 1rem; }
+.cycle-savings-status.surplus b { color: var(--green); }
+.cycle-savings-status.short b { color: var(--red); }
+.cycle-savings-hint { margin: 0; color: var(--muted); font-size: .76rem; line-height: 1.45; }
+@media (max-width: 900px) {
+  .loaned-card { order: 2; }
+}
+@media (max-width: 640px) {
+  .cycle-savings-card { grid-template-columns: 1fr; gap: 14px; }
+  .cycle-savings-main > strong { font-size: 1.6rem; }
+  .cycle-savings-status { margin-top: 10px; font-size: .74rem; }
+}
 .crypto-loss-preview { margin: -4px 0 0; color: var(--muted); font-size: .74rem; }
 .crypto-loss-preview b { color: var(--red); }
 .crypto-loss-preview.invalid { color: var(--red); }
