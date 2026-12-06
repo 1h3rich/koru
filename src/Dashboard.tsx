@@ -14,7 +14,7 @@ import CsvImportPanel from './CsvImportPanel'
 import { getAvailableBalance, getLoanOutstanding, getReserveTotals, isLinkedReserveTransaction } from './finance'
 import { getPurchaseBatchSources } from './purchaseBatch'
 import { defaultMonthCycle, entriesInBudgetPeriod, fixedPaymentMovementId, getBudgetMonth, getFixedExpenseNotices, getMonthPeriod, summarizeCycleSavings, withFixedPaymentMovements } from './monthlyBudget'
-import type { AppFeedback, ConfirmIncomeReceipt, FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, SyncStatus, ThemePreference, Transaction, TransactionFormDraftData, TransactionType } from './types'
+import type { CalendarDay, CalendarSettings, AppFeedback, ConfirmIncomeReceipt, FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, SyncStatus, ThemePreference, Transaction, TransactionFormDraftData, TransactionType } from './types'
 
 type Filter = 'all' | TransactionType
 
@@ -56,10 +56,14 @@ interface DashboardProps {
   onThemeChange: (theme: ThemePreference) => void
   onLogout: () => void
   ownHolidays: string[]
+  /** Budget as stored, without calendar holidays: what backups export. */
+  storedMonthlyBudget: MonthlyBudget
+  calendarDays: CalendarDay[]
+  calendarSettings: CalendarSettings
   calendarHolidays: string[]
 }
 
-export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt, onCancelIncomeReceipt, transactionDraft, onTransactionDraftChange, onImportCsv, onDelete, onUpdate, reserveMovements, syncStatus, feedback, onAddReserveMovement, onDeleteReserveMovement, onUpdateReserveMovement, loans, fixedExpenses, monthlyBudget, onSaveMonthlyBudget, today, futureSavings, onSaveFutureSavings, onSaveLoan, onDeleteLoan, onSaveFixedExpense, onDeleteFixedExpense, onImportBackup, onAdjustBalance, theme, onThemeChange, onLogout, ownHolidays, calendarHolidays }: DashboardProps) {
+export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt, onCancelIncomeReceipt, transactionDraft, onTransactionDraftChange, onImportCsv, onDelete, onUpdate, reserveMovements, syncStatus, feedback, onAddReserveMovement, onDeleteReserveMovement, onUpdateReserveMovement, loans, fixedExpenses, monthlyBudget, onSaveMonthlyBudget, today, futureSavings, onSaveFutureSavings, onSaveLoan, onDeleteLoan, onSaveFixedExpense, onDeleteFixedExpense, onImportBackup, onAdjustBalance, theme, onThemeChange, onLogout, ownHolidays, calendarHolidays, storedMonthlyBudget, calendarDays, calendarSettings }: DashboardProps) {
   const [filter, setFilter] = useState<Filter>('all')
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -399,7 +403,7 @@ export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt,
         </footer>
       </main>
       {editingTransaction && <TransactionEditor key={editingTransaction.id} transaction={editingTransaction} today={today} fixedPayment={monthlyBudget.payments?.some((payment) => !!payment.movement && fixedPaymentMovementId(payment) === editingTransaction.id)} onSave={onUpdate} onClose={() => setEditingTransaction(null)} />}
-      {settingsOpen && <SettingsPanel theme={theme} onThemeChange={onThemeChange} currentBalance={balance} onAdjustBalance={onAdjustBalance} transactions={transactions} reserveMovements={reserveMovements} loans={loans} fixedExpenses={fixedExpenses} monthlyBudget={monthlyBudget} futureSavings={futureSavings} onImportBackup={onImportBackup} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsPanel theme={theme} onThemeChange={onThemeChange} currentBalance={balance} onAdjustBalance={onAdjustBalance} transactions={transactions} reserveMovements={reserveMovements} loans={loans} fixedExpenses={fixedExpenses} monthlyBudget={storedMonthlyBudget} futureSavings={futureSavings} calendarDays={calendarDays} calendarSettings={calendarSettings} onImportBackup={onImportBackup} onClose={() => setSettingsOpen(false)} />}
       {viewingPhoto && <div className="photo-viewer" role="dialog" aria-modal="true" aria-label="Foto ampliada" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewingPhoto(null) }}><button type="button" onClick={() => setViewingPhoto(null)} aria-label="Cerrar foto"><CloseIcon /></button><img src={viewingPhoto} alt="Foto ampliada de la compra" /></div>}
     </div>
   )

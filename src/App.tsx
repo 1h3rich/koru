@@ -4,8 +4,8 @@ import type { BackupData } from './BackupPanel'
 import Dashboard from './Dashboard'
 import { calculateBalanceAdjustment, getAvailableBalance } from './finance'
 import { fixedPaymentMovementId, recordIncomeReceipt, undoIncomeReceipt, validMonthlyBudget, withFixedPaymentMovements } from './monthlyBudget'
-import { closeSession, isSessionOpen, loadFixedExpenses, loadFutureSavingsPlan, loadLoans, loadMonthlyBudget, loadReserveMovements, loadTransactionDraftRecord, loadTransactions, saveTransactionDraftRecord, syncFromCloud, syncToCloud, type CloudSnapshot } from './storage'
-import type { AppFeedback, ConfirmIncomeReceipt, FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, SyncStatus, ThemePreference, Transaction, TransactionFormDraftData, TransactionFormDraftRecord } from './types'
+import { closeSession, isSessionOpen, loadCalendarDays, loadCalendarSettings, loadFixedExpenses, loadFutureSavingsPlan, loadLoans, loadMonthlyBudget, loadReserveMovements, loadTransactionDraftRecord, loadTransactions, saveTransactionDraftRecord, syncFromCloud, syncToCloud, type CloudSnapshot } from './storage'
+import type { AppFeedback, CalendarDay, CalendarSettings, ConfirmIncomeReceipt, FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, SyncStatus, ThemePreference, Transaction, TransactionFormDraftData, TransactionFormDraftRecord } from './types'
 
 const THEME_KEY = 'koru.theme.v1'
 
@@ -39,6 +39,8 @@ export default function App() {
   const [monthlyBudget, setMonthlyBudget] = useState(loadMonthlyBudget)
   const [today, setToday] = useState(localDate)
   const [futureSavings, setFutureSavings] = useState<FutureSavingsPlan | null>(loadFutureSavingsPlan)
+  const [calendarDays, setCalendarDays] = useState<CalendarDay[]>(loadCalendarDays)
+  const [calendarSettings, setCalendarSettings] = useState<CalendarSettings>(loadCalendarSettings)
   const [transactionDraft, setTransactionDraft] = useState<TransactionFormDraftRecord | null>(loadTransactionDraftRecord)
   const [draftSaveSequence, setDraftSaveSequence] = useState(0)
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('synced')
@@ -91,6 +93,8 @@ export default function App() {
         setMonthlyBudget(loadMonthlyBudget())
         setFutureSavings(snapshot.futureSavings ?? loadFutureSavingsPlan())
         setTransactionDraft(snapshot.transactionDraft ?? loadTransactionDraftRecord())
+        setCalendarDays(snapshot.calendarDays ?? loadCalendarDays())
+        setCalendarSettings(snapshot.calendarSettings ?? loadCalendarSettings())
         setSyncStatus('synced')
       })
       .catch(() => {
@@ -105,7 +109,7 @@ export default function App() {
     if (!authenticated || draftSaveSequence === 0 || !transactionDraft) return
     const timer = window.setTimeout(() => {
       Promise.resolve()
-        .then(() => syncToCloud(transactions, reserveMovements, loans, futureSavings, transactionDraft, fixedExpenses))
+        .then(() => syncToCloud({ transactions, reserveMovements, loans, futureSavings, transactionDraft, fixedExpenses, calendarDays, calendarSettings }))
         .then(() => {
           setMonthlyBudget(loadMonthlyBudget())
           setSyncStatus('synced')
@@ -113,7 +117,7 @@ export default function App() {
         .catch(() => setSyncStatus('offline'))
     }, 1200)
     return () => window.clearTimeout(timer)
-  }, [authenticated, draftSaveSequence, fixedExpenses, futureSavings, loans, reserveMovements, transactionDraft, transactions])
+  }, [authenticated, calendarDays, calendarSettings, draftSaveSequence, fixedExpenses, futureSavings, loans, reserveMovements, transactionDraft, transactions])
 
   const saveTransactionDraft = useCallback((data: TransactionFormDraftData | null) => {
     const record: TransactionFormDraftRecord = data
@@ -129,11 +133,21 @@ export default function App() {
     }
   }, [])
 
-  function sync(nextTransactions: Transaction[], nextReserves: ReserveMovement[], nextLoans: Loan[], successMessage: string, nextPlan = futureSavings, nextFixedExpenses = fixedExpenses, budgetChanges?: MonthlyBudget) {
+  function sync(nextTransactions: Transaction[], nextReserves: ReserveMovement[], nextLoans: Loan[], successMessage: string, nextPlan = futureSavings, nextFixedExpenses = fixedExpenses, budgetChanges?: MonthlyBudget, nextCalendarDays = calendarDays, nextCalendarSettings = calendarSettings) {
     const feedbackId = ++feedbackSequence.current
     let pending: Promise<void>
     try {
-      pending = syncToCloud(nextTransactions, nextReserves, nextLoans, nextPlan, transactionDraft, nextFixedExpenses, budgetChanges)
+      pending = syncToCloud({
+        transactions: nextTransactions,
+        reserveMovements: nextReserves,
+        loans: nextLoans,
+        futureSavings: nextPlan,
+        transactionDraft,
+        fixedExpenses: nextFixedExpenses,
+        monthlyBudget: budgetChanges,
+        calendarDays: nextCalendarDays,
+        calendarSettings: nextCalendarSettings,
+      })
     } catch {
       setSyncStatus('storage-error')
       setFeedback({ id: feedbackId, message: 'No se pudo guardar. Libera espacio o elimina fotos y vuelve a intentarlo.', tone: 'warning' })
@@ -295,7 +309,11 @@ export default function App() {
     const nextLoans = combine(loans, data.loans)
     const nextFixedExpenses = combine(fixedExpenses, data.fixedExpenses ?? [])
     const nextPlan = data.futureSavings && data.futureSavings.updatedAt > (futureSavings?.updatedAt ?? -1) ? data.futureSavings : futureSavings
-    if (!sync(nextTransactions, nextReserves, nextLoans, 'Copia importada y sincronizada', nextPlan, nextFixedExpenses, data.monthlyBudget)) return
+    const nextCalendarDays = combine(calendarDays, data.calendarDays ?? []).sort((a, b) => a.date.localeCompare(b.date))
+    const nextCalendarSettings = data.calendarSettings && data.calendarSettings.updatedAt > calendarSettings.updatedAt ? data.calendarSettings : calendarSettings
+    if (!sync(nextTransactions, nextReserves, nextLoans, 'Copia importada y sincronizada', nextPlan, nextFixedExpenses, data.monthlyBudget, nextCalendarDays, nextCalendarSettings)) return
+    setCalendarDays(nextCalendarDays)
+    setCalendarSettings(nextCalendarSettings)
     setTransactions(nextTransactions)
     setReserveMovements(nextReserves)
     setLoans(nextLoans)
@@ -326,6 +344,8 @@ export default function App() {
     setMonthlyBudget(loadMonthlyBudget())
     setFutureSavings(snapshot.futureSavings ?? loadFutureSavingsPlan())
     setTransactionDraft(snapshot.transactionDraft ?? loadTransactionDraftRecord())
+    setCalendarDays(snapshot.calendarDays ?? loadCalendarDays())
+    setCalendarSettings(snapshot.calendarSettings ?? loadCalendarSettings())
     setSyncStatus('synced')
     setAuthenticated(true)
   }
@@ -369,6 +389,9 @@ export default function App() {
       onLogout={logout}
       ownHolidays={monthlyBudget.cycle?.holidays ?? []}
       calendarHolidays={[]}
+      storedMonthlyBudget={monthlyBudget}
+      calendarDays={calendarDays}
+      calendarSettings={calendarSettings}
     />
   )
 }

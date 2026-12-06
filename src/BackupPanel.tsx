@@ -1,9 +1,10 @@
 import { useState, type ChangeEvent } from 'react'
 import { ShieldIcon } from './Icons'
+import { validCalendarDay, validCalendarSettings } from './calendar'
 import { validFixedExpense } from './fixedExpenses'
 import { validFutureSavingsPlan } from './futureSavings'
 import { validMonthlyBudget } from './monthlyBudget'
-import type { FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, Transaction } from './types'
+import type { CalendarDay, CalendarSettings, FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, Transaction } from './types'
 
 export interface BackupData {
   version: 1
@@ -14,6 +15,8 @@ export interface BackupData {
   fixedExpenses?: FixedExpense[]
   monthlyBudget?: MonthlyBudget
   futureSavings?: FutureSavingsPlan
+  calendarDays?: CalendarDay[]
+  calendarSettings?: CalendarSettings
 }
 
 interface BackupPanelProps {
@@ -23,14 +26,16 @@ interface BackupPanelProps {
   fixedExpenses: FixedExpense[]
   monthlyBudget: MonthlyBudget
   futureSavings: FutureSavingsPlan | null
+  calendarDays: CalendarDay[]
+  calendarSettings: CalendarSettings
   onImport: (data: BackupData) => void
 }
 
-export default function BackupPanel({ transactions, reserveMovements, loans, fixedExpenses, monthlyBudget, futureSavings, onImport }: BackupPanelProps) {
+export default function BackupPanel({ transactions, reserveMovements, loans, fixedExpenses, monthlyBudget, futureSavings, calendarDays, calendarSettings, onImport }: BackupPanelProps) {
   const [message, setMessage] = useState('')
 
   function downloadBackup() {
-    const data: BackupData = { version: 1, exportedAt: new Date().toISOString(), transactions, reserveMovements, loans, fixedExpenses, monthlyBudget, futureSavings: futureSavings ?? undefined }
+    const data: BackupData = { version: 1, exportedAt: new Date().toISOString(), transactions, reserveMovements, loans, fixedExpenses, monthlyBudget, futureSavings: futureSavings ?? undefined, calendarDays, calendarSettings }
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
     const anchor = document.createElement('a')
     anchor.href = url
@@ -49,7 +54,9 @@ export default function BackupPanel({ transactions, reserveMovements, loans, fix
       if (data.version !== 1 || !Array.isArray(data.transactions) || !Array.isArray(data.reserveMovements) || !Array.isArray(data.loans)
         || (data.fixedExpenses !== undefined && (!Array.isArray(data.fixedExpenses) || !data.fixedExpenses.every(validFixedExpense)))
         || (data.monthlyBudget !== undefined && !validMonthlyBudget(data.monthlyBudget))
-        || (data.futureSavings !== undefined && !validFutureSavingsPlan(data.futureSavings))) throw new Error()
+        || (data.futureSavings !== undefined && !validFutureSavingsPlan(data.futureSavings))
+        || (data.calendarDays !== undefined && (!Array.isArray(data.calendarDays) || !data.calendarDays.every(validCalendarDay)))
+        || (data.calendarSettings !== undefined && !validCalendarSettings(data.calendarSettings))) throw new Error()
       onImport(data as BackupData)
       setMessage('Copia recuperada y combinada con los datos de este dispositivo.')
     } catch {

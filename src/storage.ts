@@ -1,8 +1,9 @@
-import type { FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, Transaction, TransactionFormDraftRecord } from './types'
+import type { CalendarDay, CalendarSettings, FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, Transaction, TransactionFormDraftRecord } from './types'
 import { buildPurchaseBatch, getPurchaseBatchSources, withoutPurchaseBatchImages } from './purchaseBatch'
 import { validFutureSavingsPlan } from './futureSavings'
 import { validFixedExpense } from './fixedExpenses'
 import { mergeMonthlyBudgets, validMonthlyBudget } from './monthlyBudget'
+import { DEFAULT_CALENDAR_SETTINGS, mergeCalendarDays, validCalendarDay, validCalendarSettings } from './calendar'
 
 const TRANSACTIONS_KEY = 'koru.transactions.v1'
 const RESERVES_KEY = 'koru.reserves.v1'
@@ -12,6 +13,8 @@ const FIXED_EXPENSES_KEY = 'koru.fixed-expenses.v1'
 const MONTHLY_BUDGET_KEY = 'koru.monthly-budget.v1'
 const TRANSACTION_DRAFT_KEY = 'koru.transaction-draft.v1'
 const DELETIONS_KEY = 'koru.deletions.v1'
+const CALENDAR_DAYS_KEY = 'koru.calendar.v1'
+const CALENDAR_SETTINGS_KEY = 'koru.calendar-settings.v1'
 const SESSION_TOKEN_KEY = 'koru.cloud.token.v1'
 const SESSION_ENCRYPTION_KEY = 'koru.cloud.key.v1'
 const KEY_DERIVATION_SALT = 'koru-private-sync-v1'
@@ -30,6 +33,20 @@ export interface CloudSnapshot {
   updatedAt: number
   futureSavings?: FutureSavingsPlan
   transactionDraft?: TransactionFormDraftRecord
+  calendarDays?: CalendarDay[]
+  calendarSettings?: CalendarSettings
+}
+
+export interface SyncState {
+  transactions: Transaction[]
+  reserveMovements: ReserveMovement[]
+  loans: Loan[]
+  futureSavings: FutureSavingsPlan | null
+  transactionDraft: TransactionFormDraftRecord | null
+  fixedExpenses: FixedExpense[]
+  monthlyBudget?: MonthlyBudget
+  calendarDays: CalendarDay[]
+  calendarSettings: CalendarSettings
 }
 
 interface DeletionLog {
@@ -37,6 +54,7 @@ interface DeletionLog {
   reserveMovements: Record<string, number>
   loans: Record<string, number>
   fixedExpenses: Record<string, number>
+  calendarDays: Record<string, number>
 }
 
 interface EncryptedPayload {
@@ -140,7 +158,7 @@ async function callSync(body: Record<string, unknown>, token?: string): Promise<
 }
 
 function emptyDeletions(): DeletionLog {
-  return { transactions: {}, reserveMovements: {}, loans: {}, fixedExpenses: {} }
+  return { transactions: {}, reserveMovements: {}, loans: {}, fixedExpenses: {}, calendarDays: {} }
 }
 
 function normalizeSnapshot(snapshot: Partial<CloudSnapshot>): CloudSnapshot {
@@ -155,16 +173,19 @@ function normalizeSnapshot(snapshot: Partial<CloudSnapshot>): CloudSnapshot {
       reserveMovements: snapshot.deletions?.reserveMovements ?? {},
       loans: snapshot.deletions?.loans ?? {},
       fixedExpenses: snapshot.deletions?.fixedExpenses ?? {},
+      calendarDays: snapshot.deletions?.calendarDays ?? {},
     },
     updatedAt: snapshot.updatedAt ?? Date.now(),
     futureSavings: validFutureSavingsPlan(snapshot.futureSavings) ? snapshot.futureSavings : undefined,
     transactionDraft: validTransactionDraftRecord(snapshot.transactionDraft) ? snapshot.transactionDraft : undefined,
+    calendarDays: Array.isArray(snapshot.calendarDays) ? snapshot.calendarDays.filter(validCalendarDay) : [],
+    calendarSettings: validCalendarSettings(snapshot.calendarSettings) ? snapshot.calendarSettings : undefined,
   }
 }
 
 function mergeDeletionLogs(first?: DeletionLog, second?: DeletionLog): DeletionLog {
   const merged = emptyDeletions()
-  for (const key of ['transactions', 'reserveMovements', 'loans', 'fixedExpenses'] as const) {
+  for (const key of ['transactions', 'reserveMovements', 'loans', 'fixedExpenses', 'calendarDays'] as const) {
     for (const [id, deletedAt] of Object.entries({ ...(first?.[key] ?? {}), ...(second?.[key] ?? {}) })) {
       merged[key][id] = Math.max(first?.[key]?.[id] ?? 0, second?.[key]?.[id] ?? 0, deletedAt)
     }
@@ -199,6 +220,8 @@ function mergeSnapshots(first: CloudSnapshot, second: CloudSnapshot): CloudSnaps
     updatedAt: Math.max(first.updatedAt, second.updatedAt, Date.now()),
     futureSavings: (second.futureSavings?.updatedAt ?? -1) > (first.futureSavings?.updatedAt ?? -1) ? second.futureSavings : first.futureSavings,
     transactionDraft: (second.transactionDraft?.updatedAt ?? -1) > (first.transactionDraft?.updatedAt ?? -1) ? second.transactionDraft : first.transactionDraft,
+    calendarDays: mergeCalendarDays(first.calendarDays ?? [], second.calendarDays ?? [], deletions.calendarDays),
+    calendarSettings: (second.calendarSettings?.updatedAt ?? -1) > (first.calendarSettings?.updatedAt ?? -1) ? second.calendarSettings : first.calendarSettings,
   }
 }
 
@@ -222,6 +245,8 @@ function localSnapshot(): CloudSnapshot {
     updatedAt: Date.now(),
     futureSavings: loadFutureSavingsPlan() ?? undefined,
     transactionDraft: loadTransactionDraftRecord() ?? undefined,
+    calendarDays: loadCalendarDays(),
+    calendarSettings: loadCalendarSettings(),
   }
 }
 
@@ -235,6 +260,8 @@ function saveSnapshotLocally(snapshot: CloudSnapshot): void {
   if (snapshot.futureSavings) localStorage.setItem(FUTURE_SAVINGS_KEY, JSON.stringify(snapshot.futureSavings))
   if (snapshot.transactionDraft) localStorage.setItem(TRANSACTION_DRAFT_KEY, JSON.stringify(snapshot.transactionDraft))
   localStorage.setItem(MONTHLY_BUDGET_KEY, JSON.stringify(monthlyBudget))
+  localStorage.setItem(CALENDAR_DAYS_KEY, JSON.stringify(snapshot.calendarDays ?? []))
+  if (snapshot.calendarSettings) localStorage.setItem(CALENDAR_SETTINGS_KEY, JSON.stringify(snapshot.calendarSettings))
 }
 
 function sessionCredentials(): { token: string, encryptionKey: string } | null {
@@ -314,7 +341,7 @@ export async function syncFromCloud(): Promise<CloudSnapshot | null> {
   return synchronizeSnapshot(localSnapshot(), credentials.token, credentials.encryptionKey)
 }
 
-export function syncToCloud(transactions: Transaction[], reserveMovements: ReserveMovement[], loans: Loan[], futureSavings = loadFutureSavingsPlan(), transactionDraft = loadTransactionDraftRecord(), fixedExpenses = loadFixedExpenses(), monthlyBudget?: MonthlyBudget): Promise<void> {
+export function syncToCloud({ transactions, reserveMovements, loans, futureSavings, transactionDraft, fixedExpenses, monthlyBudget, calendarDays, calendarSettings }: SyncState): Promise<void> {
   const previous = localSnapshot()
   const now = Date.now()
   const deletions = mergeDeletionLogs(previous.deletions, emptyDeletions())
@@ -322,7 +349,8 @@ export function syncToCloud(transactions: Transaction[], reserveMovements: Reser
   recordMissingIds(previous.reserveMovements, reserveMovements, deletions.reserveMovements, now)
   recordMissingIds(previous.loans, loans, deletions.loans, now)
   recordMissingIds(previous.fixedExpenses, fixedExpenses, deletions.fixedExpenses, now)
-  const snapshot: CloudSnapshot = { transactions: compactTransactions(transactions), reserveMovements, loans, fixedExpenses, deletions, updatedAt: now, futureSavings: futureSavings ?? undefined, transactionDraft: transactionDraft ?? undefined, monthlyBudget: mergeMonthlyBudgets(previous.monthlyBudget, monthlyBudget) }
+  recordMissingIds(previous.calendarDays ?? [], calendarDays, deletions.calendarDays, now)
+  const snapshot: CloudSnapshot = { transactions: compactTransactions(transactions), reserveMovements, loans, fixedExpenses, deletions, updatedAt: now, futureSavings: futureSavings ?? undefined, transactionDraft: transactionDraft ?? undefined, monthlyBudget: mergeMonthlyBudgets(previous.monthlyBudget, monthlyBudget), calendarDays, calendarSettings }
   saveSnapshotLocally(snapshot)
 
   const credentials = sessionCredentials()
@@ -473,4 +501,22 @@ export function loadMonthlyBudget(): MonthlyBudget {
 
 export function saveFixedExpenses(expenses: FixedExpense[]): void {
   localStorage.setItem(FIXED_EXPENSES_KEY, JSON.stringify(expenses.filter(validFixedExpense)))
+}
+
+export function loadCalendarDays(): CalendarDay[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CALENDAR_DAYS_KEY) ?? '[]') as unknown
+    return Array.isArray(saved) ? saved.filter(validCalendarDay) : []
+  } catch {
+    return []
+  }
+}
+
+export function loadCalendarSettings(): CalendarSettings {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(CALENDAR_SETTINGS_KEY) ?? 'null')
+    return validCalendarSettings(saved) ? saved : DEFAULT_CALENDAR_SETTINGS
+  } catch {
+    return DEFAULT_CALENDAR_SETTINGS
+  }
 }
