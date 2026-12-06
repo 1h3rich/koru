@@ -53,7 +53,7 @@ export default function CalendarView({ days, settings, today, syncStatus, feedba
     <div className="app-page">
       <header className="app-header">
         <div className="header-inner">
-          <span className="brand"><span className="brand-mark">K</span><span>Calendario</span></span>
+          <span className="brand"><span className="brand-mark">K</span><span>Kalendario</span></span>
           <div className="header-actions">
             <SyncBadge status={syncStatus} />
             <button type="button" className="secondary-button home-button" onClick={onHome} aria-label="Inicio">

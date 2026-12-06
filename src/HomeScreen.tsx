@@ -38,7 +38,7 @@ export default function HomeScreen({ balance, todayStatus, syncStatus, feedback,
           </button>
           <button type="button" className="home-card" onClick={() => onOpen('calendar')}>
             <span className="home-card-icon" aria-hidden="true"><CalendarIcon /></span>
-            <span className="home-card-title">Calendario</span>
+            <span className="home-card-title">Kalendario</span>
             <span className="home-card-detail">Hoy: {todayStatus}</span>
           </button>
         </div>

@@ -35,11 +35,11 @@ En criptomonedas, cada movimiento admite «Sale» y «Llega». La diferencia se 
 
 Si el valor de un activo no cuadra con tu exchange, pulsa «Corregir» junto a ese activo en «Distribución cripto» (o «Corregir cripto» en la tarjeta Reservado) y escribe cuánto vale ahora. Koru guarda solo la diferencia como corrección de valor, sin tener que repetir movimientos.
 
-## Inicio y Calendario
+## Inicio y Kalendario
 
-Después de la contraseña, Koru abre una pantalla de inicio con dos accesos: «Economía» (todo lo anterior) y «Calendario». Cada área tiene un botón «Inicio» para volver.
+Después de la contraseña, Koru abre una pantalla de inicio con dos accesos: «Economía» (todo lo anterior) y «Kalendario». Cada área tiene un botón «Inicio» para volver.
 
-El Calendario se abre en los próximos 5 días, desde hoy y con fines de semana incluidos. Cada día dice si trabajas y cuántas horas tienes de centro y de empresa, o por qué no trabajas: festivo, vacaciones o fin de semana. Al tocar un día se abre su ficha con el tipo de día, las horas de centro y de empresa, «Qué hice», notas y tareas. «Día anterior» y «Día siguiente» guardan antes de cambiar de día.
+El Kalendario se abre en los próximos 5 días, desde hoy y con fines de semana incluidos. Cada día dice si trabajas y cuántas horas tienes de centro y de empresa, o por qué no trabajas: festivo, vacaciones o fin de semana. Al tocar un día se abre su ficha con el tipo de día, las horas de centro y de empresa, «Qué hice», notas y tareas. «Día anterior» y «Día siguiente» guardan antes de cambiar de día.
 
 Al marcar un día como Trabajo se aplica la jornada por defecto, que puedes cambiar en «Jornada por defecto». Con «Varios días» aplicas un tipo y unas horas a un rango, por defecto solo de lunes a viernes. Los días que ya tienen otro tipo se omiten salvo que marques «Sobrescribir». Esta opción nunca toca los registros, las notas ni las tareas.
 
