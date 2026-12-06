@@ -219,12 +219,6 @@ export function applyBulkEdit(days: CalendarDay[], edit: BulkEdit, settings: Cal
   return { days: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)), changed, skipped }
 }
 
-/** Days present before an edit and gone after it: the only ones that edit deleted. */
-export function removedDayIds(before: CalendarDay[], after: CalendarDay[]): string[] {
-  const kept = new Set(after.map((day) => day.id))
-  return before.filter((day) => !kept.has(day.id)).map((day) => day.id)
-}
-
 export interface CalendarSummary {
   from: string
   to: string

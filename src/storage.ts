@@ -4,6 +4,7 @@ import { validFutureSavingsPlan } from './futureSavings'
 import { validFixedExpense } from './fixedExpenses'
 import { mergeMonthlyBudgets, validMonthlyBudget } from './monthlyBudget'
 import { DEFAULT_CALENDAR_SETTINGS, mergeCalendarDays, validCalendarDay, validCalendarSettings } from './calendar'
+import { recordDeletions } from './syncDeletions'
 
 const TRANSACTIONS_KEY = 'koru.transactions.v1'
 const RESERVES_KEY = 'koru.reserves.v1'
@@ -47,9 +48,14 @@ export interface SyncState {
   monthlyBudget?: MonthlyBudget
   calendarDays: CalendarDay[]
   calendarSettings: CalendarSettings
-  /** Days this save deleted. Calendar deletions are explicit so days pulled in by a sync are never mistaken for deleted ones. */
-  calendarDeletions?: string[]
+  /**
+   * Ids this save deleted, per collection. Deletions are explicit so items pulled in
+   * by a sync, which the edited state may not hold yet, are never mistaken for deleted ones.
+   */
+  deletions?: SyncDeletions
 }
+
+export type SyncDeletions = Partial<Record<keyof DeletionLog, string[]>>
 
 interface DeletionLog {
   transactions: Record<string, number>
@@ -297,13 +303,6 @@ async function synchronizeSnapshot(seed: CloudSnapshot, token: string, encryptio
   throw new SyncUnavailableError('Koru detectó demasiados cambios simultáneos. Vuelve a intentarlo.')
 }
 
-function recordMissingIds<T extends { id: string }>(previous: T[], next: T[], deletions: Record<string, number>, deletedAt: number) {
-  const nextIds = new Set(next.map((item) => item.id))
-  for (const item of previous) {
-    if (!nextIds.has(item.id)) deletions[item.id] = Math.max(deletions[item.id] ?? 0, deletedAt)
-  }
-}
-
 export async function authenticateAndSync(password: string): Promise<CloudSnapshot> {
   const encryptionKey = await deriveEncryptionKey(password)
   let login: SyncResponse
@@ -343,15 +342,11 @@ export async function syncFromCloud(): Promise<CloudSnapshot | null> {
   return synchronizeSnapshot(localSnapshot(), credentials.token, credentials.encryptionKey)
 }
 
-export function syncToCloud({ transactions, reserveMovements, loans, futureSavings, transactionDraft, fixedExpenses, monthlyBudget, calendarDays, calendarSettings, calendarDeletions = [] }: SyncState): Promise<void> {
+export function syncToCloud({ transactions, reserveMovements, loans, futureSavings, transactionDraft, fixedExpenses, monthlyBudget, calendarDays, calendarSettings, deletions: removed = {} }: SyncState): Promise<void> {
   const previous = localSnapshot()
   const now = Date.now()
   const deletions = mergeDeletionLogs(previous.deletions, emptyDeletions())
-  recordMissingIds(previous.transactions, transactions, deletions.transactions, now)
-  recordMissingIds(previous.reserveMovements, reserveMovements, deletions.reserveMovements, now)
-  recordMissingIds(previous.loans, loans, deletions.loans, now)
-  recordMissingIds(previous.fixedExpenses, fixedExpenses, deletions.fixedExpenses, now)
-  for (const id of calendarDeletions) deletions.calendarDays[id] = Math.max(deletions.calendarDays[id] ?? 0, now)
+  for (const collection of Object.keys(deletions) as (keyof DeletionLog)[]) recordDeletions(deletions[collection], removed[collection] ?? [], now)
   const snapshot: CloudSnapshot = { transactions: compactTransactions(transactions), reserveMovements, loans, fixedExpenses, deletions, updatedAt: now, futureSavings: futureSavings ?? undefined, transactionDraft: transactionDraft ?? undefined, monthlyBudget: mergeMonthlyBudgets(previous.monthlyBudget, monthlyBudget), calendarDays, calendarSettings }
   saveSnapshotLocally(snapshot)
 
