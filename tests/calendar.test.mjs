@@ -3,6 +3,9 @@ import { test } from 'node:test'
 import {
   DEFAULT_CALENDAR_SETTINGS,
   addDays,
+  applyBulkEdit,
+  summarize,
+  summaryText,
   dayStatusText,
   formatDayLabel,
   hasContent,
@@ -140,4 +143,98 @@ test('weekRange runs Monday to Sunday and monthRange covers the month', () => {
 
 test('formatDayLabel writes the Spanish weekday and date', () => {
   assert.equal(formatDayLabel('2026-12-07'), 'Lunes 7 de diciembre')
+})
+
+const bulk = (extra) => ({ from: '2026-12-07', to: '2026-12-13', kind: 'work', centerHours: null, companyHours: null, weekdaysOnly: true, overwrite: false, ...extra })
+
+test('applyBulkEdit marks weekdays as work with the default hours', () => {
+  const result = applyBulkEdit([], bulk(), DEFAULT_CALENDAR_SETTINGS, 99)
+  assert.equal(result.changed.length, 5)
+  assert.deepEqual(result.days.map((item) => item.date), ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'])
+  assert.ok(result.days.every((item) => item.kind === 'work' && item.centerHours === 0 && item.companyHours === 8 && item.updatedAt === 99 && item.createdAt === 99))
+  assert.deepEqual(result.skipped, [])
+})
+
+test('applyBulkEdit skips days already marked with another type unless overwriting', () => {
+  const holiday = day('2026-12-08', { kind: 'holiday' })
+  const kept = applyBulkEdit([holiday], bulk(), DEFAULT_CALENDAR_SETTINGS, 99)
+  assert.deepEqual(kept.skipped, [{ date: '2026-12-08', kind: 'holiday' }])
+  assert.equal(kept.days.find((item) => item.date === '2026-12-08').kind, 'holiday')
+  const replaced = applyBulkEdit([holiday], bulk({ overwrite: true }), DEFAULT_CALENDAR_SETTINGS, 99)
+  assert.equal(replaced.days.find((item) => item.date === '2026-12-08').kind, 'work')
+  assert.deepEqual(replaced.skipped, [])
+})
+
+test('applyBulkEdit keeps existing work hours when none are given', () => {
+  const existing = work('2026-12-07', 4, 4)
+  const result = applyBulkEdit([existing], bulk({ to: '2026-12-07' }), DEFAULT_CALENDAR_SETTINGS, 99)
+  assert.deepEqual(result.changed, [])
+  assert.equal(result.days[0].centerHours, 4)
+  assert.equal(result.days[0].updatedAt, 1)
+})
+
+test('applyBulkEdit fills a missing hour field from the default working day', () => {
+  const result = applyBulkEdit([], bulk({ to: '2026-12-07', centerHours: 6 }), DEFAULT_CALENDAR_SETTINGS, 99)
+  assert.equal(result.days[0].centerHours, 6)
+  assert.equal(result.days[0].companyHours, 8)
+})
+
+test('applyBulkEdit includes weekends when weekdaysOnly is off', () => {
+  const result = applyBulkEdit([], bulk({ kind: 'vacation', weekdaysOnly: false }), DEFAULT_CALENDAR_SETTINGS, 99)
+  assert.equal(result.changed.length, 7)
+  assert.ok(result.days.every((item) => item.centerHours === null && item.companyHours === null))
+})
+
+test('applyBulkEdit clear removes the type and drops days left empty', () => {
+  const withNotes = day('2026-12-08', { kind: 'holiday', notes: 'x' })
+  const bare = day('2026-12-09', { kind: 'holiday' })
+  const result = applyBulkEdit([withNotes, bare], bulk({ kind: 'clear' }), DEFAULT_CALENDAR_SETTINGS, 99)
+  assert.deepEqual(result.days.map((item) => [item.date, item.kind, item.notes]), [['2026-12-08', null, 'x']])
+  assert.deepEqual(result.changed, ['2026-12-08', '2026-12-09'])
+})
+
+test('applyBulkEdit never touches work log, notes or tasks', () => {
+  const existing = day('2026-12-07', { workLog: 'w', notes: 'n', tasks: [{ id: 't', text: 't', done: false }] })
+  const [result] = applyBulkEdit([existing], bulk({ to: '2026-12-07' }), DEFAULT_CALENDAR_SETTINGS, 99).days
+  assert.equal(result.workLog, 'w')
+  assert.equal(result.notes, 'n')
+  assert.equal(result.tasks.length, 1)
+})
+
+const week = [
+  work('2026-12-07', 4, 4, { workLog: 'Migración' }),
+  work('2026-12-08', 0, 8),
+  work('2026-12-09', null, null, { notes: 'Médico', tasks: [{ id: 'a', text: 'a', done: true }, { id: 'b', text: 'b', done: false }] }),
+  day('2026-12-10', { kind: 'holiday' }),
+  day('2026-12-11', { kind: 'vacation' }),
+  work('2026-12-14', 4, 4),
+]
+
+test('summarize counts days and hours inside the range', () => {
+  const summary = summarize(week, '2026-12-07', '2026-12-13')
+  assert.equal(summary.workedDays, 3)
+  assert.equal(summary.holidays, 1)
+  assert.equal(summary.vacationDays, 1)
+  assert.equal(summary.centerHours, 4)
+  assert.equal(summary.companyHours, 12)
+  assert.equal(summary.totalHours, 16)
+  assert.equal(summary.averageHours, 16 / 3)
+  assert.equal(summary.workDaysWithoutHours, 1)
+  assert.deepEqual(summary.entries.map((item) => item.date), ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'])
+})
+
+test('summarize has no average without work days', () => {
+  assert.equal(summarize([day('2026-12-10', { kind: 'holiday' })], '2026-12-07', '2026-12-13').averageHours, null)
+})
+
+test('summaryText is readable plain text', () => {
+  const text = summaryText(summarize(week, '2026-12-07', '2026-12-13'))
+  const lines = text.split('\n')
+  assert.equal(lines[0], 'Resumen del Lunes 7 de diciembre al Domingo 13 de diciembre')
+  assert.ok(lines.includes('Días trabajados: 3 · Festivos: 1 · Vacaciones: 1'))
+  assert.ok(lines.includes('Horas: centro 4 h · empresa 12 h · total 16 h'))
+  assert.ok(lines.some((line) => line.startsWith('Lunes 7 de diciembre')))
+  assert.ok(lines.includes('  Qué hice: Migración'))
+  assert.ok(lines.includes('  Notas: Médico'))
+  assert.ok(lines.includes('  Tareas: [x] a; [ ] b'))
 })

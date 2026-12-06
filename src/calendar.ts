@@ -152,3 +152,110 @@ export function formatDayLabel(date: string): string {
   const label = dayLabelFormat.format(utcDate(date)).replace(',', '')
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
+
+export interface BulkEdit {
+  from: string
+  to: string
+  kind: CalendarDayKind | 'clear'
+  centerHours: number | null
+  companyHours: number | null
+  weekdaysOnly: boolean
+  overwrite: boolean
+}
+
+export interface BulkEditResult {
+  days: CalendarDay[]
+  changed: string[]
+  skipped: { date: string, kind: CalendarDayKind }[]
+}
+
+function sameSchedule(a: CalendarDay, b: CalendarDay): boolean {
+  return a.kind === b.kind && a.centerHours === b.centerHours && a.companyHours === b.companyHours
+}
+
+/** Sets type and hours on a range of days. Work logs, notes and tasks are never touched. */
+export function applyBulkEdit(days: CalendarDay[], edit: BulkEdit, settings: CalendarSettings, now: number): BulkEditResult {
+  let next = days
+  const changed: string[] = []
+  const skipped: BulkEditResult['skipped'] = []
+  const byDate = new Map(days.map((day) => [day.date, day]))
+  for (let date = edit.from; date <= edit.to; date = addDays(date, 1)) {
+    if (edit.weekdaysOnly && isWeekend(date)) continue
+    const existing = byDate.get(date)
+    const current = existing ?? emptyDay(date, now)
+    if (edit.kind !== 'clear' && current.kind !== null && current.kind !== edit.kind && !edit.overwrite) {
+      skipped.push({ date, kind: current.kind })
+      continue
+    }
+    let updated: CalendarDay
+    if (edit.kind === 'clear') {
+      updated = { ...current, kind: null, centerHours: null, companyHours: null }
+    } else if (edit.kind === 'work') {
+      const keep = current.kind === 'work'
+      updated = {
+        ...current,
+        kind: 'work',
+        centerHours: edit.centerHours ?? (keep && current.centerHours !== null ? current.centerHours : settings.defaultCenterHours),
+        companyHours: edit.companyHours ?? (keep && current.companyHours !== null ? current.companyHours : settings.defaultCompanyHours),
+      }
+    } else {
+      updated = { ...current, kind: edit.kind, centerHours: null, companyHours: null }
+    }
+    if (existing ? sameSchedule(existing, updated) : isEmptyDay(updated)) continue
+    changed.push(date)
+    next = upsertDay(next, { ...updated, updatedAt: now })
+  }
+  return { days: next, changed, skipped }
+}
+
+export interface CalendarSummary {
+  from: string
+  to: string
+  workedDays: number
+  holidays: number
+  vacationDays: number
+  centerHours: number
+  companyHours: number
+  totalHours: number
+  averageHours: number | null
+  workDaysWithoutHours: number
+  entries: CalendarDay[]
+}
+
+export function summarize(days: CalendarDay[], from: string, to: string): CalendarSummary {
+  const entries = days.filter((day) => day.date >= from && day.date <= to && !isEmptyDay(day)).sort((a, b) => a.date.localeCompare(b.date))
+  const workDays = entries.filter((day) => day.kind === 'work')
+  const centerHours = workDays.reduce((total, day) => total + (day.centerHours ?? 0), 0)
+  const companyHours = workDays.reduce((total, day) => total + (day.companyHours ?? 0), 0)
+  const totalHours = centerHours + companyHours
+  return {
+    from,
+    to,
+    workedDays: workDays.length,
+    holidays: entries.filter((day) => day.kind === 'holiday').length,
+    vacationDays: entries.filter((day) => day.kind === 'vacation').length,
+    centerHours,
+    companyHours,
+    totalHours,
+    averageHours: workDays.length ? totalHours / workDays.length : null,
+    workDaysWithoutHours: workDays.filter((day) => dayTotalHours(day) === 0).length,
+    entries,
+  }
+}
+
+export function summaryText(summary: CalendarSummary): string {
+  const lines = [
+    `Resumen del ${formatDayLabel(summary.from)} al ${formatDayLabel(summary.to)}`,
+    `Días trabajados: ${summary.workedDays} · Festivos: ${summary.holidays} · Vacaciones: ${summary.vacationDays}`,
+    `Horas: centro ${formatHours(summary.centerHours)} · empresa ${formatHours(summary.companyHours)} · total ${formatHours(summary.totalHours)}`,
+  ]
+  if (summary.averageHours !== null) lines.push(`Media: ${formatHours(Math.round(summary.averageHours * 100) / 100)} por día trabajado`)
+  if (summary.workDaysWithoutHours > 0) lines.push(`Días de trabajo sin horas: ${summary.workDaysWithoutHours}`)
+  for (const day of summary.entries) {
+    lines.push('', `${formatDayLabel(day.date)} · ${dayStatusText(day, day.date)}`)
+    if (day.workLog.trim()) lines.push(`  Qué hice: ${day.workLog.trim()}`)
+    if (day.notes.trim()) lines.push(`  Notas: ${day.notes.trim()}`)
+    if (day.tasks.length) lines.push(`  Tareas: ${day.tasks.map((task) => `[${task.done ? 'x' : ' '}] ${task.text}`).join('; ')}`)
+  }
+  return lines.join('\n')
+}
