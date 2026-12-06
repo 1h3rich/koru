@@ -3,9 +3,8 @@ import { FeedbackToast, SyncBadge } from './AppChrome'
 import CalendarBulkEdit from './CalendarBulkEdit'
 import CalendarDaySheet from './CalendarDaySheet'
 import CalendarSummaryView from './CalendarSummaryView'
-import { addDays, dayStatusText, formatDayLabel, formatHours, hasContent, hoursInputText, monthRange, parseHoursInput, summarize, upcomingDays, validCalendarSettings } from './calendar'
+import { addDays, dayVerdict, formatDayLabel, formatHours, hasContent, hoursInputText, monthRange, parseHoursInput, summarize, upcomingDays, validCalendarSettings } from './calendar'
 import { ChevronLeftIcon, ChevronRightIcon, HomeIcon } from './Icons'
-import MonthPicker from './MonthPicker'
 import type { AppFeedback, CalendarDay, CalendarDayKind, CalendarSettings, SyncStatus } from './types'
 
 interface Props {
@@ -23,6 +22,7 @@ type View = 'upcoming' | 'month' | 'bulk' | 'summary'
 const kindNames: Record<CalendarDayKind, string> = { work: 'trabajo', holiday: 'festivo', vacation: 'vacaciones' }
 const kindInitials: Record<CalendarDayKind, string> = { work: 'T', holiday: 'F', vacation: 'V' }
 const weekdayHeaders = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
+const weekdayShort = new Intl.DateTimeFormat('es-ES', { weekday: 'short', timeZone: 'UTC' })
 const monthTitle = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 function relativeName(date: string, today: string): string | null {
@@ -105,28 +105,32 @@ function UpcomingView({ days, today, settings, onOpen, onView, onSaveSettings }:
       <ol className="upcoming-list" role="list">
         {upcomingDays(days, today, 5).map(({ date, day }) => {
           const relative = relativeName(date, today)
-          const status = dayStatusText(day, date)
-          const working = day?.kind === 'work'
+          const { working, verdict, detail } = dayVerdict(day, date)
+          const tone = day?.kind ?? (working === false ? 'weekend' : 'none')
+          const label = `${formatDayLabel(date)}${relative ? `, ${relative.toLowerCase()}` : ''}: ${verdict}, ${detail}${hasContent(day) ? ', con notas o registro' : ''}`
           return (
             <li key={date}>
-              <button type="button" className={`upcoming-day ${date === today ? 'today' : ''} ${day?.kind ?? (status.startsWith('Fin de semana') ? 'weekend' : 'none')}`} onClick={() => onOpen(date)}>
-                <span className="upcoming-date">
-                  {relative && <strong>{relative}</strong>}
-                  <span>{formatDayLabel(date)}</span>
+              <button type="button" className={`upcoming-day ${tone} ${date === today ? 'today' : ''}`} aria-label={label} onClick={() => onOpen(date)}>
+                <span className="upcoming-chip" aria-hidden="true">
+                  <span>{weekdayShort.format(new Date(`${date}T00:00:00Z`)).replace('.', '')}</span>
+                  <strong>{Number(date.slice(8))}</strong>
                 </span>
-                <span className="upcoming-status">
-                  <span className="upcoming-verdict">{working ? 'Trabajas' : day?.kind || status.startsWith('Fin de semana') ? 'No trabajas' : ''}</span>
-                  <span>{status}</span>
+                <span className="upcoming-body">
+                  <span className="upcoming-line">
+                    <span className="upcoming-verdict">{verdict}</span>
+                    {relative && <span className="upcoming-tag" aria-hidden="true">{relative}</span>}
+                  </span>
+                  <span className="upcoming-detail">{detail}</span>
                 </span>
-                {hasContent(day) && <span className="content-dot" aria-label="Tiene notas, tareas o registro" />}
+                {hasContent(day) && <span className="content-dot" aria-hidden="true" />}
               </button>
             </li>
           )
         })}
       </ol>
       <div className="calendar-actions">
-        <button type="button" className="secondary-button" onClick={() => onView('month')}>Ver mes</button>
-        <button type="button" className="secondary-button" onClick={() => onView('bulk')}>Editar varios días</button>
+        <button type="button" className="secondary-button" onClick={() => onView('month')}>Mes</button>
+        <button type="button" className="secondary-button" onClick={() => onView('bulk')}>Varios días</button>
         <button type="button" className="secondary-button" onClick={() => onView('summary')}>Resumen</button>
       </div>
       <DefaultHoursSettings settings={settings} onSave={onSaveSettings} />
@@ -152,17 +156,17 @@ function DefaultHoursSettings({ settings, onSave }: { settings: CalendarSettings
 
   return (
     <details className="calendar-settings">
-      <summary>Jornada por defecto <span>{[settings.defaultCenterHours ? `Centro ${formatHours(settings.defaultCenterHours)}` : '', settings.defaultCompanyHours ? `Empresa ${formatHours(settings.defaultCompanyHours)}` : ''].filter(Boolean).join(' + ') || '0 h'}</span></summary>
+      <summary><span>Jornada por defecto</span> <span className="calendar-settings-value">{[settings.defaultCenterHours ? `Centro ${formatHours(settings.defaultCenterHours)}` : '', settings.defaultCompanyHours ? `Empresa ${formatHours(settings.defaultCompanyHours)}` : ''].filter(Boolean).join(' + ') || '0 h'}</span></summary>
       <form onSubmit={submit}>
         <p>Se aplica al marcar un día como Trabajo.</p>
         <div className="calendar-hours">
           <div className="field">
             <label htmlFor="default-center-hours">Horas centro</label>
-            <input id="default-center-hours" inputMode="decimal" value={center} onChange={(event) => setCenter(event.target.value)} />
+            <input id="default-center-hours" aria-label="Horas centro por defecto" inputMode="decimal" value={center} onChange={(event) => setCenter(event.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="default-company-hours">Horas empresa</label>
-            <input id="default-company-hours" inputMode="decimal" value={company} onChange={(event) => setCompany(event.target.value)} />
+            <input id="default-company-hours" aria-label="Horas empresa por defecto" inputMode="decimal" value={company} onChange={(event) => setCompany(event.target.value)} />
           </div>
         </div>
         {error && <p className="calendar-error" role="alert">{error}</p>}
@@ -190,16 +194,12 @@ function MonthView({ days, month, today, onMonthChange, onOpen, onBack }: {
 
   return (
     <section aria-labelledby="month-title">
-      <div className="calendar-month-heading">
-        <button type="button" className="secondary-button" onClick={onBack}>Próximos días</button>
-        <div className="calendar-month-nav">
-          <button type="button" className="secondary-button icon-only" aria-label="Mes anterior" onClick={() => onMonthChange(addDays(from, -1).slice(0, 7))}><ChevronLeftIcon /></button>
-          <label htmlFor="calendar-month" className="visually-hidden">Mes</label>
-          <MonthPicker id="calendar-month" value={month} onChange={onMonthChange} />
-          <button type="button" className="secondary-button icon-only" aria-label="Mes siguiente" onClick={() => onMonthChange(addDays(to, 1).slice(0, 7))}><ChevronRightIcon /></button>
-        </div>
+      <button type="button" className="calendar-back" onClick={onBack}><ChevronLeftIcon /> Próximos días</button>
+      <div className="calendar-month-bar">
+        <button type="button" className="secondary-button icon-only" aria-label="Mes anterior" onClick={() => onMonthChange(addDays(from, -1).slice(0, 7))}><ChevronLeftIcon /></button>
+        <h1 id="month-title" className="calendar-title">{title.charAt(0).toUpperCase() + title.slice(1)}</h1>
+        <button type="button" className="secondary-button icon-only" aria-label="Mes siguiente" onClick={() => onMonthChange(addDays(to, 1).slice(0, 7))}><ChevronRightIcon /></button>
       </div>
-      <h1 id="month-title" className="calendar-title">{title.charAt(0).toUpperCase() + title.slice(1)}</h1>
       <div className="month-grid">
         <div className="month-grid-row" aria-hidden="true">
           {weekdayHeaders.map((name) => <span key={name} className="month-grid-header">{name}</span>)}

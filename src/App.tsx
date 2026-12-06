@@ -4,7 +4,7 @@ import type { BackupData } from './BackupPanel'
 import Dashboard from './Dashboard'
 import HomeScreen from './HomeScreen'
 import CalendarView from './CalendarView'
-import { calendarHolidays, dayStatusText, upcomingDays } from './calendar'
+import { calendarHolidays, dayVerdict, upcomingDays } from './calendar'
 import { getHomeBalance } from './homeSummary'
 import { calculateBalanceAdjustment, getAvailableBalance } from './finance'
 import { fixedPaymentMovementId, recordIncomeReceipt, undoIncomeReceipt, validMonthlyBudget, withCalendarHolidays, withFixedPaymentMovements } from './monthlyBudget'
@@ -389,10 +389,12 @@ export default function App() {
 
   if (area === 'home') {
     const [todayEntry] = upcomingDays(calendarDays, today, 1)
+    const todayVerdict = dayVerdict(todayEntry.day, todayEntry.date)
+    const todayText = todayVerdict.working === null ? todayVerdict.verdict : `${todayVerdict.verdict} · ${todayVerdict.detail}`
     return (
       <HomeScreen
         balance={getHomeBalance(transactions, loans, reserveMovements, effectiveBudget, today)}
-        todayStatus={dayStatusText(todayEntry.day, todayEntry.date)}
+        todayStatus={todayText}
         syncStatus={syncStatus}
         feedback={feedback}
         onOpen={setArea}

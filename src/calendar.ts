@@ -272,3 +272,12 @@ export function parseHoursInput(text: string): number | null {
 export function hoursInputText(hours: number | null): string {
   return hours === null ? '' : String(hours).replace('.', ',')
 }
+
+/** Short answer for the upcoming-days list: whether you work, plus one detail line. */
+export function dayVerdict(day: CalendarDay | null, date: string): { working: boolean | null, verdict: string, detail: string } {
+  if (day?.kind === 'work') return { working: true, verdict: 'Trabajas', detail: workHoursText(day) }
+  if (day?.kind === 'holiday') return { working: false, verdict: 'No trabajas', detail: 'Festivo' }
+  if (day?.kind === 'vacation') return { working: false, verdict: 'No trabajas', detail: 'Vacaciones' }
+  if (isWeekend(date)) return { working: false, verdict: 'No trabajas', detail: 'Fin de semana' }
+  return { working: null, verdict: 'Sin horario', detail: 'Nada apuntado' }
+}

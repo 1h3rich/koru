@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { addDays, applyBulkEdit, formatHours, parseHoursInput, type BulkEdit } from './calendar'
 import type { CalendarDay, CalendarDayKind, CalendarSettings } from './types'
+import { ChevronLeftIcon } from './Icons'
 
 interface Props {
   days: CalendarDay[]
@@ -37,7 +38,7 @@ export default function CalendarBulkEdit({ days, settings, today, onSave, onBack
     if (kind !== 'work') return ''
     const center = centerHours ?? null
     const company = companyHours ?? null
-    if (center === null && company === null) return ' (jornada por defecto o las horas que ya tenga)'
+    if (center === null && company === null) return ''
     const parts = [center !== null ? `centro ${formatHours(center)}` : 'centro por defecto', company !== null ? `empresa ${formatHours(company)}` : 'empresa por defecto']
     return `, ${parts.join(' + ')}`
   }
@@ -63,9 +64,7 @@ export default function CalendarBulkEdit({ days, settings, today, onSave, onBack
 
   return (
     <section aria-labelledby="bulk-title">
-      <div className="calendar-month-heading">
-        <button type="button" className="secondary-button" onClick={onBack}>Próximos días</button>
-      </div>
+      <button type="button" className="calendar-back" onClick={onBack}><ChevronLeftIcon /> Próximos días</button>
       <h1 id="bulk-title" className="calendar-title">Editar varios días</h1>
       <form className="calendar-sheet calendar-bulk" onSubmit={submit}>
         <div className="calendar-hours">
@@ -80,7 +79,7 @@ export default function CalendarBulkEdit({ days, settings, today, onSave, onBack
         </div>
         <div className="field">
           <label htmlFor="bulk-kind">Tipo</label>
-          <select id="bulk-kind" value={kind} onChange={(event) => setKind(event.target.value as BulkEdit['kind'])}>
+          <select id="bulk-kind" aria-label="Tipo" value={kind} onChange={(event) => setKind(event.target.value as BulkEdit['kind'])}>
             <option value="work">Trabajo</option>
             <option value="holiday">Festivo</option>
             <option value="vacation">Vacaciones</option>
@@ -90,22 +89,23 @@ export default function CalendarBulkEdit({ days, settings, today, onSave, onBack
         {kind === 'work' && (
           <div className="calendar-hours">
             <div className="field">
-              <label htmlFor="bulk-center">Horas centro <span>(opcional)</span></label>
-              <input id="bulk-center" inputMode="decimal" value={centerText} onChange={(event) => setCenterText(event.target.value)} placeholder={String(settings.defaultCenterHours).replace('.', ',')} />
+              <label htmlFor="bulk-center">Horas centro</label>
+              <input id="bulk-center" aria-label="Horas centro" inputMode="decimal" value={centerText} onChange={(event) => setCenterText(event.target.value)} placeholder="Por defecto" />
             </div>
             <div className="field">
-              <label htmlFor="bulk-company">Horas empresa <span>(opcional)</span></label>
-              <input id="bulk-company" inputMode="decimal" value={companyText} onChange={(event) => setCompanyText(event.target.value)} placeholder={String(settings.defaultCompanyHours).replace('.', ',')} />
+              <label htmlFor="bulk-company">Horas empresa</label>
+              <input id="bulk-company" aria-label="Horas empresa" inputMode="decimal" value={companyText} onChange={(event) => setCompanyText(event.target.value)} placeholder="Por defecto" />
             </div>
           </div>
         )}
+        {kind === 'work' && <p className="calendar-hint">Vacías: se usa la jornada por defecto, o las horas que el día ya tenga.</p>}
         <label className="calendar-check">
-          <input type="checkbox" checked={weekdaysOnly} onChange={(event) => setWeekdaysOnly(event.target.checked)} />
+          <input type="checkbox" aria-label="Solo lunes a viernes" checked={weekdaysOnly} onChange={(event) => setWeekdaysOnly(event.target.checked)} />
           Solo lunes a viernes
         </label>
         {kind !== 'clear' && (
           <label className="calendar-check">
-            <input type="checkbox" checked={overwrite} onChange={(event) => setOverwrite(event.target.checked)} />
+            <input type="checkbox" aria-label="Sobrescribir días ya marcados" checked={overwrite} onChange={(event) => setOverwrite(event.target.checked)} />
             Sobrescribir días ya marcados
           </label>
         )}

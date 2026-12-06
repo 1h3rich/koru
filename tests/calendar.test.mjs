@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   DEFAULT_CALENDAR_SETTINGS,
   addDays,
+  dayVerdict,
   parseHoursInput,
   applyBulkEdit,
   summarize,
@@ -248,4 +249,12 @@ test('parseHoursInput reads Spanish decimals and empty fields', () => {
   assert.ok(Number.isNaN(parseHoursInput('ocho')))
   assert.ok(Number.isNaN(parseHoursInput('7,3')))
   assert.ok(Number.isNaN(parseHoursInput('25')))
+})
+
+test('dayVerdict gives a short answer and one detail line', () => {
+  assert.deepEqual(dayVerdict(work('2026-12-07', 4, 7.5), '2026-12-07'), { working: true, verdict: 'Trabajas', detail: 'Centro 4 h + Empresa 7,5 h' })
+  assert.deepEqual(dayVerdict(day('2026-12-08', { kind: 'holiday' }), '2026-12-08'), { working: false, verdict: 'No trabajas', detail: 'Festivo' })
+  assert.deepEqual(dayVerdict(day('2026-12-28', { kind: 'vacation' }), '2026-12-28'), { working: false, verdict: 'No trabajas', detail: 'Vacaciones' })
+  assert.deepEqual(dayVerdict(null, '2026-12-12'), { working: false, verdict: 'No trabajas', detail: 'Fin de semana' })
+  assert.deepEqual(dayVerdict(null, '2026-12-14'), { working: null, verdict: 'Sin horario', detail: 'Nada apuntado' })
 })

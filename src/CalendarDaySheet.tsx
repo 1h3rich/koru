@@ -91,7 +91,10 @@ export default function CalendarDaySheet({ date, days, settings, onSave, onNavig
     <form className="calendar-sheet panel" onSubmit={submit} aria-labelledby="calendar-sheet-title">
       <div className="calendar-sheet-nav">
         <button type="button" className="secondary-button icon-only" onClick={() => go(-1)} aria-label="Día anterior"><ChevronLeftIcon /></button>
-        <h2 id="calendar-sheet-title">{formatDayLabel(date)}</h2>
+        <h2 id="calendar-sheet-title" aria-label={formatDayLabel(date)}>
+          <span>{formatDayLabel(date).split(' ')[0]}</span>
+          {formatDayLabel(date).split(' ').slice(1).join(' ')}
+        </h2>
         <button type="button" className="secondary-button icon-only" onClick={() => go(1)} aria-label="Día siguiente"><ChevronRightIcon /></button>
       </div>
 
@@ -99,7 +102,7 @@ export default function CalendarDaySheet({ date, days, settings, onSave, onNavig
         <legend>Tipo de día</legend>
         {kindOptions.map((option) => (
           <label key={option.label} className={`calendar-kind-option ${day.kind === option.value ? 'selected' : ''}`}>
-            <input type="radio" name="calendar-kind" checked={day.kind === option.value} onChange={() => changeKind(option.value)} />
+            <input type="radio" name="calendar-kind" aria-label={option.label} value={option.value ?? "none"} checked={day.kind === option.value} onChange={() => changeKind(option.value)} />
             {option.label}
           </label>
         ))}
@@ -109,11 +112,11 @@ export default function CalendarDaySheet({ date, days, settings, onSave, onNavig
         <div className="calendar-hours">
           <div className="field">
             <label htmlFor="calendar-center-hours">Horas centro</label>
-            <input id="calendar-center-hours" inputMode="decimal" value={draft.centerText} onChange={(event) => setDraft({ ...draft, centerText: event.target.value })} placeholder="0" />
+            <input id="calendar-center-hours" aria-label="Horas centro" inputMode="decimal" value={draft.centerText} onChange={(event) => setDraft({ ...draft, centerText: event.target.value })} placeholder="0" />
           </div>
           <div className="field">
             <label htmlFor="calendar-company-hours">Horas empresa</label>
-            <input id="calendar-company-hours" inputMode="decimal" value={draft.companyText} onChange={(event) => setDraft({ ...draft, companyText: event.target.value })} placeholder="0" />
+            <input id="calendar-company-hours" aria-label="Horas empresa" inputMode="decimal" value={draft.companyText} onChange={(event) => setDraft({ ...draft, companyText: event.target.value })} placeholder="0" />
           </div>
         </div>
       )}
@@ -137,7 +140,7 @@ export default function CalendarDaySheet({ date, days, settings, onSave, onNavig
             {day.tasks.map((task) => (
               <li key={task.id}>
                 <label>
-                  <input type="checkbox" checked={task.done} onChange={(event) => update({ tasks: day.tasks.map((item) => item.id === task.id ? { ...item, done: event.target.checked } : item) })} />
+                  <input type="checkbox" aria-label={`Tarea hecha: ${task.text}`} checked={task.done} onChange={(event) => update({ tasks: day.tasks.map((item) => item.id === task.id ? { ...item, done: event.target.checked } : item) })} />
                   <span className={task.done ? 'done' : ''}>{task.text}</span>
                 </label>
                 <button type="button" className="icon-button" aria-label={`Borrar tarea ${task.text}`} onClick={() => update({ tasks: day.tasks.filter((item) => item.id !== task.id) })}><TrashIcon /></button>

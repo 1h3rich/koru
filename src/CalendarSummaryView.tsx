@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { dayStatusText, formatDayLabel, formatHours, monthRange, summarize, summaryText, weekRange } from './calendar'
 import type { CalendarDay } from './types'
+import { ChevronLeftIcon } from './Icons'
 
 interface Props {
   days: CalendarDay[]
@@ -9,6 +10,8 @@ interface Props {
 }
 
 type Period = 'week' | 'month' | 'range'
+
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 export default function CalendarSummaryView({ days, today, onBack }: Props) {
   const [period, setPeriod] = useState<Period>('week')
@@ -20,6 +23,11 @@ export default function CalendarSummaryView({ days, today, onBack }: Props) {
   const { from, to } = period === 'week' ? weekRange(week) : period === 'month' ? monthRange(month) : range
   const valid = Boolean(from && to && from <= to)
   const summary = valid ? summarize(days, from, to) : null
+
+  const extras = summary ? [
+    ...(summary.averageHours !== null ? [{ label: 'Media por día trabajado', value: formatHours(Math.round(summary.averageHours * 100) / 100) }] : []),
+    ...(summary.workDaysWithoutHours > 0 ? [{ label: 'Días de trabajo sin horas', value: String(summary.workDaysWithoutHours) }] : []),
+  ] : []
 
   async function copy() {
     if (!summary) return
@@ -33,14 +41,12 @@ export default function CalendarSummaryView({ days, today, onBack }: Props) {
 
   return (
     <section aria-labelledby="summary-title">
-      <div className="calendar-month-heading">
-        <button type="button" className="secondary-button" onClick={onBack}>Próximos días</button>
-      </div>
+      <button type="button" className="calendar-back" onClick={onBack}><ChevronLeftIcon /> Próximos días</button>
       <h1 id="summary-title" className="calendar-title">Resumen</h1>
       <div className="calendar-sheet calendar-bulk">
         <div className="field">
           <label htmlFor="summary-period">Periodo</label>
-          <select id="summary-period" value={period} onChange={(event) => { setPeriod(event.target.value as Period); setCopied('') }}>
+          <select id="summary-period" aria-label="Periodo" value={period} onChange={(event) => { setPeriod(event.target.value as Period); setCopied('') }}>
             <option value="week">Semana</option>
             <option value="month">Mes</option>
             <option value="range">Rango</option>
@@ -76,7 +82,7 @@ export default function CalendarSummaryView({ days, today, onBack }: Props) {
         <p className="calendar-error" role="alert">Elige un rango válido: «Desde» no puede ser posterior a «Hasta».</p>
       ) : (
         <article className="calendar-summary" aria-labelledby="summary-range">
-          <h2 id="summary-range">Del {formatDayLabel(summary.from)} al {formatDayLabel(summary.to)}</h2>
+          <h2 id="summary-range">Del {lowerFirst(formatDayLabel(summary.from))} al {lowerFirst(formatDayLabel(summary.to))}</h2>
           <dl className="calendar-totals">
             <div><dt>Días trabajados</dt><dd>{summary.workedDays}</dd></div>
             <div><dt>Festivos</dt><dd>{summary.holidays}</dd></div>
@@ -84,10 +90,9 @@ export default function CalendarSummaryView({ days, today, onBack }: Props) {
             <div><dt>Horas centro</dt><dd>{formatHours(summary.centerHours)}</dd></div>
             <div><dt>Horas empresa</dt><dd>{formatHours(summary.companyHours)}</dd></div>
             <div><dt>Horas totales</dt><dd>{formatHours(summary.totalHours)}</dd></div>
-            {summary.averageHours !== null && <div><dt>Media por día trabajado</dt><dd>{formatHours(Math.round(summary.averageHours * 100) / 100)}</dd></div>}
-            {summary.workDaysWithoutHours > 0 && <div><dt>Días de trabajo sin horas</dt><dd>{summary.workDaysWithoutHours}</dd></div>}
+            {extras.map((extra) => <div key={extra.label} className={extras.length === 1 ? 'wide' : undefined}><dt>{extra.label}</dt><dd>{extra.value}</dd></div>)}
           </dl>
-          <div className="calendar-actions">
+          <div className="calendar-copy">
             <button type="button" className="primary-button" onClick={copy}>Copiar resumen</button>
             <span role="status" aria-live="polite">{copied}</span>
           </div>
@@ -96,11 +101,12 @@ export default function CalendarSummaryView({ days, today, onBack }: Props) {
             <ol className="summary-days">
               {summary.entries.map((day) => (
                 <li key={day.date}>
-                  <h4>{formatDayLabel(day.date)} · {dayStatusText(day, day.date)}</h4>
+                  <h4>{formatDayLabel(day.date)}</h4>
+                  <p className={`summary-status ${day.kind ?? ''}`}>{dayStatusText(day, day.date)}</p>
                   {day.workLog.trim() && <p><strong>Qué hice:</strong> {day.workLog}</p>}
                   {day.notes.trim() && <p className="secondary"><strong>Notas:</strong> {day.notes}</p>}
                   {day.tasks.length > 0 && (
-                    <ul className="secondary">
+                    <ul className="secondary summary-tasks">
                       {day.tasks.map((task) => <li key={task.id}>{task.done ? '✓' : '○'} {task.text}{task.done ? ' (hecha)' : ''}</li>)}
                     </ul>
                   )}
