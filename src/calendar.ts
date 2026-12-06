@@ -84,3 +84,71 @@ export function calendarHolidays(days: CalendarDay[]): string[] {
 export function dayTotalHours(day: CalendarDay): number {
   return (day.centerHours ?? 0) + (day.companyHours ?? 0)
 }
+
+function utcDate(date: string): Date {
+  return new Date(`${date}T00:00:00Z`)
+}
+
+export function addDays(date: string, offset: number): string {
+  const value = utcDate(date)
+  value.setUTCDate(value.getUTCDate() + offset)
+  return value.toISOString().slice(0, 10)
+}
+
+export function isWeekend(date: string): boolean {
+  const weekday = utcDate(date).getUTCDay()
+  return weekday === 0 || weekday === 6
+}
+
+export function upcomingDays(days: CalendarDay[], today: string, count: number): { date: string, day: CalendarDay | null }[] {
+  const byDate = new Map(days.map((day) => [day.date, day]))
+  return Array.from({ length: count }, (_, index) => {
+    const date = addDays(today, index)
+    return { date, day: byDate.get(date) ?? null }
+  })
+}
+
+const hoursFormat = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 })
+
+export function formatHours(hours: number): string {
+  return `${hoursFormat.format(hours)} h`
+}
+
+export function workHoursText(day: CalendarDay): string {
+  const parts = [
+    day.centerHours ? `Centro ${formatHours(day.centerHours)}` : null,
+    day.companyHours ? `Empresa ${formatHours(day.companyHours)}` : null,
+  ].filter(Boolean)
+  return parts.length ? parts.join(' + ') : 'Trabajo'
+}
+
+export function dayStatusText(day: CalendarDay | null, date: string): string {
+  if (day?.kind === 'work') return workHoursText(day)
+  if (day?.kind === 'holiday') return 'Festivo · no trabajas'
+  if (day?.kind === 'vacation') return 'Vacaciones · no trabajas'
+  return isWeekend(date) ? 'Fin de semana · no trabajas' : 'Sin horario'
+}
+
+export function hasContent(day: CalendarDay | null): boolean {
+  return Boolean(day && (day.workLog.trim() || day.notes.trim() || day.tasks.length > 0))
+}
+
+export function weekRange(date: string): { from: string, to: string } {
+  const mondayOffset = (utcDate(date).getUTCDay() + 6) % 7
+  const from = addDays(date, -mondayOffset)
+  return { from, to: addDays(from, 6) }
+}
+
+export function monthRange(month: string): { from: string, to: string } {
+  const from = `${month}-01`
+  const next = utcDate(from)
+  next.setUTCMonth(next.getUTCMonth() + 1)
+  return { from, to: addDays(next.toISOString().slice(0, 10), -1) }
+}
+
+const dayLabelFormat = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+export function formatDayLabel(date: string): string {
+  const label = dayLabelFormat.format(utcDate(date)).replace(',', '')
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}

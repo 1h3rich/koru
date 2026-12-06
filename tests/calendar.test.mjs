@@ -2,6 +2,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   DEFAULT_CALENDAR_SETTINGS,
+  addDays,
+  dayStatusText,
+  formatDayLabel,
+  hasContent,
+  isWeekend,
+  monthRange,
+  upcomingDays,
+  weekRange,
   calendarHolidays,
   dayTotalHours,
   emptyDay,
@@ -87,4 +95,49 @@ test('dayTotalHours adds centre and company hours', () => {
   assert.equal(dayTotalHours(work('2026-12-07', 4, 4)), 8)
   assert.equal(dayTotalHours(work('2026-12-07', null, null)), 0)
   assert.equal(dayTotalHours(work('2026-12-07', 3.25, 4.25)), 7.5)
+})
+
+test('upcomingDays crosses month and year boundaries', () => {
+  const result = upcomingDays([work('2026-12-30', 4, 4)], '2026-12-29', 5)
+  assert.deepEqual(result.map((item) => item.date), ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'])
+  assert.equal(result[0].day, null)
+  assert.equal(result[1].day?.centerHours, 4)
+})
+
+test('addDays and isWeekend use calendar dates', () => {
+  assert.equal(addDays('2027-02-28', 1), '2027-03-01')
+  assert.equal(addDays('2027-01-01', -1), '2026-12-31')
+  assert.equal(isWeekend('2026-12-12'), true)
+  assert.equal(isWeekend('2026-12-14'), false)
+})
+
+test('dayStatusText says whether and how much you work', () => {
+  assert.equal(dayStatusText(work('2026-12-07', 4, 4), '2026-12-07'), 'Centro 4 h + Empresa 4 h')
+  assert.equal(dayStatusText(work('2026-12-07', 0, 8), '2026-12-07'), 'Empresa 8 h')
+  assert.equal(dayStatusText(work('2026-12-07', 6, null), '2026-12-07'), 'Centro 6 h')
+  assert.equal(dayStatusText(work('2026-12-07', 3.5, 0), '2026-12-07'), 'Centro 3,5 h')
+  assert.equal(dayStatusText(work('2026-12-07', null, null), '2026-12-07'), 'Trabajo')
+  assert.equal(dayStatusText(day('2026-12-08', { kind: 'holiday' }), '2026-12-08'), 'Festivo · no trabajas')
+  assert.equal(dayStatusText(day('2026-12-28', { kind: 'vacation' }), '2026-12-28'), 'Vacaciones · no trabajas')
+  assert.equal(dayStatusText(null, '2026-12-12'), 'Fin de semana · no trabajas')
+  assert.equal(dayStatusText(null, '2026-12-14'), 'Sin horario')
+  assert.equal(dayStatusText(day('2026-12-14', { notes: 'x' }), '2026-12-14'), 'Sin horario')
+})
+
+test('hasContent detects work log, notes or tasks', () => {
+  assert.equal(hasContent(null), false)
+  assert.equal(hasContent(work('2026-12-07', 4, 4)), false)
+  assert.equal(hasContent(work('2026-12-07', 4, 4, { workLog: 'x' })), true)
+  assert.equal(hasContent(day('2026-12-07', { tasks: [{ id: 'a', text: 'a', done: true }] })), true)
+})
+
+test('weekRange runs Monday to Sunday and monthRange covers the month', () => {
+  assert.deepEqual(weekRange('2026-12-10'), { from: '2026-12-07', to: '2026-12-13' })
+  assert.deepEqual(weekRange('2026-12-13'), { from: '2026-12-07', to: '2026-12-13' })
+  assert.deepEqual(weekRange('2026-12-07'), { from: '2026-12-07', to: '2026-12-13' })
+  assert.deepEqual(monthRange('2027-02'), { from: '2027-02-01', to: '2027-02-28' })
+})
+
+test('formatDayLabel writes the Spanish weekday and date', () => {
+  assert.equal(formatDayLabel('2026-12-07'), 'Lunes 7 de diciembre')
 })
