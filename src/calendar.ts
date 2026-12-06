@@ -173,12 +173,21 @@ function sameSchedule(a: CalendarDay, b: CalendarDay): boolean {
   return a.kind === b.kind && a.centerHours === b.centerHours && a.companyHours === b.companyHours
 }
 
+export const MAX_BULK_DAYS = 366
+
+/** Inclusive number of days in a range; 0 when it is empty or reversed. */
+export function bulkRangeDays(from: string, to: string): number {
+  if (!validCalendarDate(from) || !validCalendarDate(to) || from > to) return 0
+  return Math.round((utcDate(to).getTime() - utcDate(from).getTime()) / 86_400_000) + 1
+}
+
 /** Sets type and hours on a range of days. Work logs, notes and tasks are never touched. */
 export function applyBulkEdit(days: CalendarDay[], edit: BulkEdit, settings: CalendarSettings, now: number): BulkEditResult {
-  let next = days
+  const length = bulkRangeDays(edit.from, edit.to)
+  if (length === 0 || length > MAX_BULK_DAYS) return { days, changed: [], skipped: [] }
+  const byDate = new Map(days.map((day) => [day.date, day]))
   const changed: string[] = []
   const skipped: BulkEditResult['skipped'] = []
-  const byDate = new Map(days.map((day) => [day.date, day]))
   for (let date = edit.from; date <= edit.to; date = addDays(date, 1)) {
     if (edit.weekdaysOnly && isWeekend(date)) continue
     const existing = byDate.get(date)
@@ -203,9 +212,17 @@ export function applyBulkEdit(days: CalendarDay[], edit: BulkEdit, settings: Cal
     }
     if (existing ? sameSchedule(existing, updated) : isEmptyDay(updated)) continue
     changed.push(date)
-    next = upsertDay(next, { ...updated, updatedAt: now })
+    if (isEmptyDay(updated)) byDate.delete(date)
+    else byDate.set(date, { ...updated, updatedAt: now })
   }
-  return { days: next, changed, skipped }
+  if (changed.length === 0) return { days, changed, skipped }
+  return { days: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)), changed, skipped }
+}
+
+/** Days present before an edit and gone after it: the only ones that edit deleted. */
+export function removedDayIds(before: CalendarDay[], after: CalendarDay[]): string[] {
+  const kept = new Set(after.map((day) => day.id))
+  return before.filter((day) => !kept.has(day.id)).map((day) => day.id)
 }
 
 export interface CalendarSummary {

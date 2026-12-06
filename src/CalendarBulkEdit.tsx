@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { addDays, applyBulkEdit, formatHours, parseHoursInput, type BulkEdit } from './calendar'
+import { MAX_BULK_DAYS, addDays, applyBulkEdit, bulkRangeDays, formatHours, parseHoursInput, type BulkEdit } from './calendar'
 import type { CalendarDay, CalendarDayKind, CalendarSettings } from './types'
 import { ChevronLeftIcon } from './Icons'
 
@@ -26,7 +26,8 @@ export default function CalendarBulkEdit({ days, settings, today, onSave, onBack
   const centerHours = kind === 'work' ? parseHoursInput(centerText) : null
   const companyHours = kind === 'work' ? parseHoursInput(companyText) : null
   const invalidHours = Number.isNaN(centerHours) || Number.isNaN(companyHours)
-  const invalidRange = !from || !to || from > to
+  const rangeDays = bulkRangeDays(from, to)
+  const invalidRange = rangeDays === 0 || rangeDays > MAX_BULK_DAYS
   const edit: BulkEdit = { from, to, kind, centerHours, companyHours, weekdaysOnly, overwrite }
   const preview = useMemo(
     () => invalidHours || invalidRange ? null : applyBulkEdit(days, edit, settings, 0),
@@ -44,7 +45,7 @@ export default function CalendarBulkEdit({ days, settings, today, onSave, onBack
   }
 
   function previewText(): string {
-    if (invalidRange) return 'Elige un rango válido: «Desde» no puede ser posterior a «Hasta».'
+    if (invalidRange) return rangeDays > MAX_BULK_DAYS ? `Elige como mucho ${MAX_BULK_DAYS} días de una vez.` : 'Elige un rango válido: «Desde» no puede ser posterior a «Hasta».'
     if (invalidHours) return 'Revisa las horas: de 0 a 24, en cuartos de hora.'
     if (!preview) return ''
     const changed = preview.changed.length

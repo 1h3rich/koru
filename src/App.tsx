@@ -4,7 +4,7 @@ import type { BackupData } from './BackupPanel'
 import Dashboard from './Dashboard'
 import HomeScreen from './HomeScreen'
 import CalendarView from './CalendarView'
-import { calendarHolidays, dayVerdict, upcomingDays } from './calendar'
+import { calendarHolidays, dayVerdict, removedDayIds, upcomingDays } from './calendar'
 import { getHomeBalance } from './homeSummary'
 import { calculateBalanceAdjustment, getAvailableBalance } from './finance'
 import { fixedPaymentMovementId, recordIncomeReceipt, undoIncomeReceipt, validMonthlyBudget, withCalendarHolidays, withFixedPaymentMovements } from './monthlyBudget'
@@ -143,7 +143,7 @@ export default function App() {
     }
   }, [])
 
-  function sync(nextTransactions: Transaction[], nextReserves: ReserveMovement[], nextLoans: Loan[], successMessage: string, nextPlan = futureSavings, nextFixedExpenses = fixedExpenses, budgetChanges?: MonthlyBudget, nextCalendarDays = calendarDays, nextCalendarSettings = calendarSettings) {
+  function sync(nextTransactions: Transaction[], nextReserves: ReserveMovement[], nextLoans: Loan[], successMessage: string, nextPlan = futureSavings, nextFixedExpenses = fixedExpenses, budgetChanges?: MonthlyBudget, nextCalendarDays = calendarDays, nextCalendarSettings = calendarSettings, calendarDeletions: string[] = []) {
     const feedbackId = ++feedbackSequence.current
     let pending: Promise<void>
     try {
@@ -157,6 +157,7 @@ export default function App() {
         monthlyBudget: budgetChanges,
         calendarDays: nextCalendarDays,
         calendarSettings: nextCalendarSettings,
+        calendarDeletions,
       })
     } catch {
       setSyncStatus('storage-error')
@@ -169,6 +170,8 @@ export default function App() {
     pending
       .then(() => {
         setMonthlyBudget(loadMonthlyBudget())
+        // Show days merged in from other devices once the newest save has synced.
+        if (feedbackId === feedbackSequence.current) setCalendarDays(loadCalendarDays())
         setSyncStatus('synced')
         setFeedback((current) => current && current.id > feedbackId ? current : { id: feedbackId, message: successMessage, tone: 'success' })
       })
@@ -342,7 +345,7 @@ export default function App() {
   }
 
   function saveCalendar(nextDays: CalendarDay[], nextSettings: CalendarSettings, message: string) {
-    if (!sync(transactions, reserveMovements, loans, message, futureSavings, fixedExpenses, undefined, nextDays, nextSettings)) return false
+    if (!sync(transactions, reserveMovements, loans, message, futureSavings, fixedExpenses, undefined, nextDays, nextSettings, removedDayIds(calendarDays, nextDays))) return false
     setCalendarDays(nextDays)
     setCalendarSettings(nextSettings)
     return true

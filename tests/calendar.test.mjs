@@ -3,6 +3,9 @@ import { test } from 'node:test'
 import {
   DEFAULT_CALENDAR_SETTINGS,
   addDays,
+  MAX_BULK_DAYS,
+  bulkRangeDays,
+  removedDayIds,
   dayVerdict,
   parseHoursInput,
   applyBulkEdit,
@@ -257,4 +260,30 @@ test('dayVerdict gives a short answer and one detail line', () => {
   assert.deepEqual(dayVerdict(day('2026-12-28', { kind: 'vacation' }), '2026-12-28'), { working: false, verdict: 'No trabajas', detail: 'Vacaciones' })
   assert.deepEqual(dayVerdict(null, '2026-12-12'), { working: false, verdict: 'No trabajas', detail: 'Fin de semana' })
   assert.deepEqual(dayVerdict(null, '2026-12-14'), { working: null, verdict: 'Sin horario', detail: 'Nada apuntado' })
+})
+
+test('removedDayIds lists only days the edit removed, never days it never saw', () => {
+  const before = [work('2026-12-07', 4, 4), day('2026-12-08', { kind: 'holiday' })]
+  const after = [work('2026-12-07', 4, 4)]
+  assert.deepEqual(removedDayIds(before, after), ['2026-12-08'])
+  assert.deepEqual(removedDayIds(before, [...after, day('2026-12-08', { kind: 'holiday' }), work('2026-12-09', 4, 4)]), [])
+})
+
+test('bulkRangeDays counts inclusive days and caps long ranges', () => {
+  assert.equal(bulkRangeDays('2026-12-07', '2026-12-13'), 7)
+  assert.equal(bulkRangeDays('2026-12-13', '2026-12-07'), 0)
+  assert.equal(MAX_BULK_DAYS, 366)
+  assert.equal(bulkRangeDays('0002-12-06', '2026-12-06') > MAX_BULK_DAYS, true)
+})
+
+test('applyBulkEdit refuses ranges longer than the cap', () => {
+  const result = applyBulkEdit([], bulk({ from: '2025-01-01', to: '2026-12-31' }), DEFAULT_CALENDAR_SETTINGS, 99)
+  assert.deepEqual(result, { days: [], changed: [], skipped: [] })
+})
+
+test('applyBulkEdit handles a full year quickly', () => {
+  const started = Date.now()
+  const result = applyBulkEdit([], bulk({ from: '2027-01-01', to: '2027-12-31', weekdaysOnly: false }), DEFAULT_CALENDAR_SETTINGS, 99)
+  assert.equal(result.days.length, 365)
+  assert.ok(Date.now() - started < 500)
 })

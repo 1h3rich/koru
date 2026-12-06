@@ -47,6 +47,8 @@ export interface SyncState {
   monthlyBudget?: MonthlyBudget
   calendarDays: CalendarDay[]
   calendarSettings: CalendarSettings
+  /** Days this save deleted. Calendar deletions are explicit so days pulled in by a sync are never mistaken for deleted ones. */
+  calendarDeletions?: string[]
 }
 
 interface DeletionLog {
@@ -341,7 +343,7 @@ export async function syncFromCloud(): Promise<CloudSnapshot | null> {
   return synchronizeSnapshot(localSnapshot(), credentials.token, credentials.encryptionKey)
 }
 
-export function syncToCloud({ transactions, reserveMovements, loans, futureSavings, transactionDraft, fixedExpenses, monthlyBudget, calendarDays, calendarSettings }: SyncState): Promise<void> {
+export function syncToCloud({ transactions, reserveMovements, loans, futureSavings, transactionDraft, fixedExpenses, monthlyBudget, calendarDays, calendarSettings, calendarDeletions = [] }: SyncState): Promise<void> {
   const previous = localSnapshot()
   const now = Date.now()
   const deletions = mergeDeletionLogs(previous.deletions, emptyDeletions())
@@ -349,7 +351,7 @@ export function syncToCloud({ transactions, reserveMovements, loans, futureSavin
   recordMissingIds(previous.reserveMovements, reserveMovements, deletions.reserveMovements, now)
   recordMissingIds(previous.loans, loans, deletions.loans, now)
   recordMissingIds(previous.fixedExpenses, fixedExpenses, deletions.fixedExpenses, now)
-  recordMissingIds(previous.calendarDays ?? [], calendarDays, deletions.calendarDays, now)
+  for (const id of calendarDeletions) deletions.calendarDays[id] = Math.max(deletions.calendarDays[id] ?? 0, now)
   const snapshot: CloudSnapshot = { transactions: compactTransactions(transactions), reserveMovements, loans, fixedExpenses, deletions, updatedAt: now, futureSavings: futureSavings ?? undefined, transactionDraft: transactionDraft ?? undefined, monthlyBudget: mergeMonthlyBudgets(previous.monthlyBudget, monthlyBudget), calendarDays, calendarSettings }
   saveSnapshotLocally(snapshot)
 
