@@ -183,3 +183,33 @@ export interface ReserveMovement {
   createdAt: number
   updatedAt?: number
 }
+
+export type CalendarDayKind = 'work' | 'holiday' | 'vacation'
+
+export interface CalendarTask {
+  id: string
+  text: string
+  done: boolean
+}
+
+export interface CalendarDay {
+  /** Same as date ('YYYY-MM-DD'): one record per day. */
+  id: string
+  date: string
+  kind: CalendarDayKind | null
+  /** Hours at the training centre. */
+  centerHours: number | null
+  /** Hours at the company. */
+  companyHours: number | null
+  workLog: string
+  notes: string
+  tasks: CalendarTask[]
+  createdAt: number
+  updatedAt: number
+}
+
+export interface CalendarSettings {
+  defaultCenterHours: number
+  defaultCompanyHours: number
+  updatedAt: number
+}
