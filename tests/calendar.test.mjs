@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   DEFAULT_CALENDAR_SETTINGS,
   addDays,
+  parseHoursInput,
   applyBulkEdit,
   summarize,
   summaryText,
@@ -237,4 +238,14 @@ test('summaryText is readable plain text', () => {
   assert.ok(lines.includes('  Qué hice: Migración'))
   assert.ok(lines.includes('  Notas: Médico'))
   assert.ok(lines.includes('  Tareas: [x] a; [ ] b'))
+})
+
+test('parseHoursInput reads Spanish decimals and empty fields', () => {
+  assert.equal(parseHoursInput('7,5'), 7.5)
+  assert.equal(parseHoursInput(' 8 '), 8)
+  assert.equal(parseHoursInput('3.25'), 3.25)
+  assert.equal(parseHoursInput(''), null)
+  assert.ok(Number.isNaN(parseHoursInput('ocho')))
+  assert.ok(Number.isNaN(parseHoursInput('7,3')))
+  assert.ok(Number.isNaN(parseHoursInput('25')))
 })

@@ -259,3 +259,16 @@ export function summaryText(summary: CalendarSummary): string {
   }
   return lines.join('\n')
 }
+
+/** '' → null (no hours); a valid quarter-hour amount → number; anything else → NaN. */
+export function parseHoursInput(text: string): number | null {
+  const trimmed = text.trim()
+  if (!trimmed) return null
+  if (!/^\d{1,2}([.,]\d{1,2})?$/.test(trimmed)) return Number.NaN
+  const value = Number(trimmed.replace(',', '.'))
+  return validHours(value) ? value : Number.NaN
+}
+
+export function hoursInputText(hours: number | null): string {
+  return hours === null ? '' : String(hours).replace('.', ',')
+}

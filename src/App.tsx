@@ -3,6 +3,7 @@ import AuthScreen from './AuthScreen'
 import type { BackupData } from './BackupPanel'
 import Dashboard from './Dashboard'
 import HomeScreen from './HomeScreen'
+import CalendarView from './CalendarView'
 import { calendarHolidays, dayStatusText, upcomingDays } from './calendar'
 import { getHomeBalance } from './homeSummary'
 import { calculateBalanceAdjustment, getAvailableBalance } from './finance'
@@ -340,6 +341,13 @@ export default function App() {
     setArea('home')
   }
 
+  function saveCalendar(nextDays: CalendarDay[], nextSettings: CalendarSettings, message: string) {
+    if (!sync(transactions, reserveMovements, loans, message, futureSavings, fixedExpenses, undefined, nextDays, nextSettings)) return false
+    setCalendarDays(nextDays)
+    setCalendarSettings(nextSettings)
+    return true
+  }
+
   function saveFutureSavings(plan: FutureSavingsPlan) {
     if (!sync(transactions, reserveMovements, loans, 'Objetivo de ahorro guardado y sincronizado', plan)) return false
     setFutureSavings(plan)
@@ -365,7 +373,21 @@ export default function App() {
     return <AuthScreen onAuthenticated={authenticatedWith} />
   }
 
-  if (area === 'home' || area === 'calendar') {
+  if (area === 'calendar') {
+    return (
+      <CalendarView
+        days={calendarDays}
+        settings={calendarSettings}
+        today={today}
+        syncStatus={syncStatus}
+        feedback={feedback}
+        onSave={saveCalendar}
+        onHome={() => setArea('home')}
+      />
+    )
+  }
+
+  if (area === 'home') {
     const [todayEntry] = upcomingDays(calendarDays, today, 1)
     return (
       <HomeScreen
