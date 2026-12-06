@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AuthScreen from './AuthScreen'
 import type { BackupData } from './BackupPanel'
 import Dashboard from './Dashboard'
+import HomeScreen from './HomeScreen'
+import { calendarHolidays, dayStatusText, upcomingDays } from './calendar'
+import { getHomeBalance } from './homeSummary'
 import { calculateBalanceAdjustment, getAvailableBalance } from './finance'
-import { fixedPaymentMovementId, recordIncomeReceipt, undoIncomeReceipt, validMonthlyBudget, withFixedPaymentMovements } from './monthlyBudget'
+import { fixedPaymentMovementId, recordIncomeReceipt, undoIncomeReceipt, validMonthlyBudget, withCalendarHolidays, withFixedPaymentMovements } from './monthlyBudget'
 import { closeSession, isSessionOpen, loadCalendarDays, loadCalendarSettings, loadFixedExpenses, loadFutureSavingsPlan, loadLoans, loadMonthlyBudget, loadReserveMovements, loadTransactionDraftRecord, loadTransactions, saveTransactionDraftRecord, syncFromCloud, syncToCloud, type CloudSnapshot } from './storage'
 import type { AppFeedback, CalendarDay, CalendarSettings, ConfirmIncomeReceipt, FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, SyncStatus, ThemePreference, Transaction, TransactionFormDraftData, TransactionFormDraftRecord } from './types'
 
@@ -30,8 +33,11 @@ function localDate() {
   return `${year}-${month}-${day}`
 }
 
+type Area = 'home' | 'economy' | 'calendar'
+
 export default function App() {
   const [authenticated, setAuthenticated] = useState(isSessionOpen)
+  const [area, setArea] = useState<Area>('home')
   const [transactions, setTransactions] = useState<Transaction[]>(loadTransactions)
   const [reserveMovements, setReserveMovements] = useState<ReserveMovement[]>(loadReserveMovements)
   const [loans, setLoans] = useState<Loan[]>(loadLoans)
@@ -46,6 +52,9 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('synced')
   const [feedback, setFeedback] = useState<AppFeedback | null>(null)
   const feedbackSequence = useRef(0)
+  const holidaysFromCalendar = useMemo(() => calendarHolidays(calendarDays), [calendarDays])
+  // Calendar holidays count exactly like the ones set in «Meses»; saving still uses the stored budget.
+  const effectiveBudget = useMemo(() => withCalendarHolidays(monthlyBudget, holidaysFromCalendar), [monthlyBudget, holidaysFromCalendar])
   const [theme, setTheme] = useState<ThemePreference>(initialTheme)
 
   useEffect(() => {
@@ -193,7 +202,7 @@ export default function App() {
   }
 
   function confirmIncomeReceipt(request: ConfirmIncomeReceipt) {
-    const next = recordIncomeReceipt(transactions, monthlyBudget, request, localDate(), Date.now())
+    const next = recordIncomeReceipt(transactions, effectiveBudget, request, localDate(), Date.now())
     return next !== null && updateTransactions(next, 'Cobro confirmado y sincronizado')
   }
 
@@ -215,7 +224,7 @@ export default function App() {
 
   function adjustCurrentBalance(targetBalance: number) {
     const date = localDate()
-    const ledger = withFixedPaymentMovements(transactions, monthlyBudget)
+    const ledger = withFixedPaymentMovements(transactions, effectiveBudget)
     const adjustment = calculateBalanceAdjustment(getAvailableBalance(ledger, loans, date, reserveMovements), targetBalance)
     if (!adjustment) {
       setFeedback({ id: ++feedbackSequence.current, message: 'El saldo ya coincide. No hace falta cambiar nada.', tone: 'success' })
@@ -328,6 +337,7 @@ export default function App() {
   function logout() {
     closeSession()
     setAuthenticated(false)
+    setArea('home')
   }
 
   function saveFutureSavings(plan: FutureSavingsPlan) {
@@ -347,11 +357,26 @@ export default function App() {
     setCalendarDays(snapshot.calendarDays ?? loadCalendarDays())
     setCalendarSettings(snapshot.calendarSettings ?? loadCalendarSettings())
     setSyncStatus('synced')
+    setArea('home')
     setAuthenticated(true)
   }
 
   if (!authenticated) {
     return <AuthScreen onAuthenticated={authenticatedWith} />
+  }
+
+  if (area === 'home' || area === 'calendar') {
+    const [todayEntry] = upcomingDays(calendarDays, today, 1)
+    return (
+      <HomeScreen
+        balance={getHomeBalance(transactions, loans, reserveMovements, effectiveBudget, today)}
+        todayStatus={dayStatusText(todayEntry.day, todayEntry.date)}
+        syncStatus={syncStatus}
+        feedback={feedback}
+        onOpen={setArea}
+        onLogout={logout}
+      />
+    )
   }
 
   return (
@@ -372,7 +397,7 @@ export default function App() {
       onUpdateReserveMovement={updateReserveMovement}
       loans={loans}
       fixedExpenses={fixedExpenses}
-      monthlyBudget={monthlyBudget}
+      monthlyBudget={effectiveBudget}
       onSaveMonthlyBudget={saveMonthlyBudget}
       today={today}
       futureSavings={futureSavings}
@@ -387,8 +412,9 @@ export default function App() {
       theme={theme}
       onThemeChange={changeTheme}
       onLogout={logout}
+      onHome={() => setArea('home')}
       ownHolidays={monthlyBudget.cycle?.holidays ?? []}
-      calendarHolidays={[]}
+      calendarHolidays={holidaysFromCalendar}
       storedMonthlyBudget={monthlyBudget}
       calendarDays={calendarDays}
       calendarSettings={calendarSettings}

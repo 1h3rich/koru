@@ -1,5 +1,7 @@
+import { FeedbackToast, SyncBadge } from './AppChrome'
+import { getDashboardLedger } from './homeSummary'
 import { useMemo, useState } from 'react'
-import { ArrowDownIcon, ArrowUpIcon, CalendarIcon, CameraIcon, CheckIcon, CloseIcon, CryptoIcon, EditIcon, EmptyIcon, GearIcon, ImageIcon, LogoutIcon, PeopleIcon, PlusIcon, ReceiptIcon, SavingsIcon, ShareIcon, ShieldIcon, TrashIcon, WalletIcon } from './Icons'
+import { ArrowDownIcon, ArrowUpIcon, CalendarIcon, CameraIcon, CloseIcon, CryptoIcon, EditIcon, EmptyIcon, GearIcon, HomeIcon, ImageIcon, LogoutIcon, PeopleIcon, PlusIcon, ReceiptIcon, SavingsIcon, ShareIcon, ShieldIcon, TrashIcon, WalletIcon } from './Icons'
 import type { BackupData } from './BackupPanel'
 import LoansPanel from './LoansPanel'
 import ReservesPanel from './ReservesPanel'
@@ -11,9 +13,9 @@ import FixedExpensesPanel from './FixedExpensesPanel'
 import MonthsPanel from './MonthsPanel'
 import MonthPicker from './MonthPicker'
 import CsvImportPanel from './CsvImportPanel'
-import { getAvailableBalance, getLoanOutstanding, getReserveTotals, isLinkedReserveTransaction } from './finance'
+import { getAvailableBalance, getLoanOutstanding, getReserveTotals } from './finance'
 import { getPurchaseBatchSources } from './purchaseBatch'
-import { defaultMonthCycle, entriesInBudgetPeriod, fixedPaymentMovementId, getBudgetMonth, getFixedExpenseNotices, getMonthPeriod, summarizeCycleSavings, withFixedPaymentMovements } from './monthlyBudget'
+import { defaultMonthCycle, entriesInBudgetPeriod, fixedPaymentMovementId, getBudgetMonth, getFixedExpenseNotices, getMonthPeriod, summarizeCycleSavings } from './monthlyBudget'
 import type { CalendarDay, CalendarSettings, AppFeedback, ConfirmIncomeReceipt, FixedExpense, FutureSavingsPlan, Loan, MonthlyBudget, ReserveMovement, SyncStatus, ThemePreference, Transaction, TransactionFormDraftData, TransactionType } from './types'
 
 type Filter = 'all' | TransactionType
@@ -55,6 +57,7 @@ interface DashboardProps {
   theme: ThemePreference
   onThemeChange: (theme: ThemePreference) => void
   onLogout: () => void
+  onHome: () => void
   ownHolidays: string[]
   /** Budget as stored, without calendar holidays: what backups export. */
   storedMonthlyBudget: MonthlyBudget
@@ -63,7 +66,7 @@ interface DashboardProps {
   calendarHolidays: string[]
 }
 
-export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt, onCancelIncomeReceipt, transactionDraft, onTransactionDraftChange, onImportCsv, onDelete, onUpdate, reserveMovements, syncStatus, feedback, onAddReserveMovement, onDeleteReserveMovement, onUpdateReserveMovement, loans, fixedExpenses, monthlyBudget, onSaveMonthlyBudget, today, futureSavings, onSaveFutureSavings, onSaveLoan, onDeleteLoan, onSaveFixedExpense, onDeleteFixedExpense, onImportBackup, onAdjustBalance, theme, onThemeChange, onLogout, ownHolidays, calendarHolidays, storedMonthlyBudget, calendarDays, calendarSettings }: DashboardProps) {
+export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt, onCancelIncomeReceipt, transactionDraft, onTransactionDraftChange, onImportCsv, onDelete, onUpdate, reserveMovements, syncStatus, feedback, onAddReserveMovement, onDeleteReserveMovement, onUpdateReserveMovement, loans, fixedExpenses, monthlyBudget, onSaveMonthlyBudget, today, futureSavings, onSaveFutureSavings, onSaveLoan, onDeleteLoan, onSaveFixedExpense, onDeleteFixedExpense, onImportBackup, onAdjustBalance, theme, onThemeChange, onLogout, onHome, ownHolidays, calendarHolidays, storedMonthlyBudget, calendarDays, calendarSettings }: DashboardProps) {
   const [filter, setFilter] = useState<Filter>('all')
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -73,7 +76,7 @@ export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt,
   const currentMonth = getBudgetMonth(today, cycle)
   const currentPeriod = getMonthPeriod(currentMonth, cycle)
   // Legacy crypto-fee entries were paid from the crypto balance, so they stay out of Disponible and the cycle.
-  const ledger = useMemo(() => withFixedPaymentMovements(transactions.filter((item) => !isLinkedReserveTransaction(item)), monthlyBudget), [transactions, monthlyBudget])
+  const ledger = useMemo(() => getDashboardLedger(transactions, monthlyBudget), [transactions, monthlyBudget])
   const cycleSavings = useMemo(() => summarizeCycleSavings(reserveMovements, currentMonth, cycle, today, futureSavings?.monthlySaving ?? null), [reserveMovements, currentMonth, cycle, today, futureSavings])
   const currentTransactions = useMemo(() => entriesInBudgetPeriod(ledger, currentMonth, cycle, today, (item) => item.date), [ledger, currentMonth, cycle, today])
   const selectedTransactions = useMemo(() => historyMonth && historyMonth !== currentMonth
@@ -133,7 +136,10 @@ export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt,
             <span>Koru</span>
           </a>
           <div className="header-actions">
-            <span className={`local-status ${syncStatus}`}><span /> {syncStatus === 'syncing' ? 'Sincronizando…' : syncStatus === 'storage-error' ? 'Sin guardar · falta espacio' : syncStatus === 'offline' ? 'Sin conexión · guardado local' : 'Sincronizado y cifrado'}</span>
+            <SyncBadge status={syncStatus} />
+            <button type="button" className="secondary-button home-button" onClick={onHome} aria-label="Inicio">
+              <HomeIcon /> <span>Inicio</span>
+            </button>
             <button type="button" className="secondary-button settings-button" onClick={() => setSettingsOpen(true)} aria-label="Abrir ajustes">
               <GearIcon /> <span>Ajustes</span>
             </button>
@@ -144,12 +150,7 @@ export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt,
         </div>
       </header>
 
-      {feedback && (
-        <div key={`${feedback.id}-${feedback.tone}`} className={`feedback-toast ${feedback.tone}`} role="status" aria-live="polite">
-          <span className="feedback-mark" aria-hidden="true">{feedback.tone === 'success' ? <CheckIcon /> : feedback.tone === 'warning' ? '!' : <i />}</span>
-          <span>{feedback.message}</span>
-        </div>
-      )}
+      <FeedbackToast feedback={feedback} />
 
       <main id="top" className="dashboard">
         <section className="hero-summary" aria-labelledby="dashboard-title">

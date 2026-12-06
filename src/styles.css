@@ -1251,3 +1251,21 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .crypto-correction-preview.positive { color: var(--green); }
 :root[data-theme="dark"] .crypto-correction-form { background: rgba(255,255,255,.03); }
 .overview-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+
+/* Home screen */
+.home-screen { max-width: 760px; margin: 0 auto; padding: 64px 28px 40px; }
+.home-screen h1 { margin: 0 0 28px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 400; letter-spacing: -.04em; }
+.home-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.home-card { min-height: 180px; display: grid; align-content: space-between; justify-items: start; gap: 10px; padding: 22px; color: var(--ink); text-align: left; border: 1px solid var(--line); border-radius: 20px; background: var(--white); box-shadow: var(--shadow); }
+.home-card:hover { border-color: var(--blue); }
+.home-card-icon { width: 44px; height: 44px; display: grid; place-items: center; color: var(--blue); border-radius: 14px; background: var(--blue-soft); }
+.home-card-title { font-size: 1.35rem; font-weight: 750; }
+.home-card-detail { color: var(--muted); font-size: .86rem; font-weight: 650; }
+.home-button { min-width: 40px; }
+@media (max-width: 640px) {
+  .home-screen { padding: 28px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); }
+  .home-cards { grid-template-columns: 1fr; }
+  .home-card { min-height: 128px; }
+  .home-button span { display: none; }
+  .home-button { width: 40px; padding: 0; }
+}

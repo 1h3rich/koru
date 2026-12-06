@@ -126,3 +126,15 @@ export function DeviceIcon(props: IconProps) {
 export function CloseIcon(props: IconProps) {
   return <svg {...base} {...props}><path d="m6 6 12 12M18 6 6 18" /></svg>
 }
+
+export function HomeIcon(props: IconProps) {
+  return <svg {...base} {...props}><path d="M3 11 12 4l9 7" /><path d="M5 10v10h5v-6h4v6h5V10" /></svg>
+}
+
+export function ChevronLeftIcon(props: IconProps) {
+  return <svg {...base} {...props}><path d="m15 18-6-6 6-6" /></svg>
+}
+
+export function ChevronRightIcon(props: IconProps) {
+  return <svg {...base} {...props}><path d="m9 18 6-6-6-6" /></svg>
+}
