@@ -4,7 +4,7 @@ import { getAvailableBalance } from '../src/finance.ts'
 import {
   defaultMonthCycle, entriesInBudgetPeriod, fixedExpenseDueDate, getBudgetMonth, getFixedExpenseNotices, getMonthlyBudgetHistory, getMonthlyIncomeDetails,
   getFixedPaymentCandidates, makeFixedPayment, withFixedPaymentMovements,
-  getMonthPeriod, mergeMonthlyBudgets, recordIncomeReceipt, summarizeBudgetMonth, summarizeFixedPayments, undoIncomeReceipt, validMonthlyBudget,
+  getMonthPeriod, mergeMonthlyBudgets, recordIncomeReceipt, summarizeBudgetMonth, summarizeFixedPayments, undoIncomeReceipt, validMonthlyBudget, withCalendarHolidays,
 } from '../src/monthlyBudget.ts'
 
 const gym = { id: 'gym', name: 'Gimnasio', amount: 25.99, active: true, dueDay: 4, createdAt: Date.UTC(2026, 9, 1) }
@@ -55,6 +55,20 @@ test('Fourth working day from month end skips weekends and configured holidays',
   const withHoliday = { ...cycle, holidays: ['2026-12-31'] }
   assert.equal(getMonthPeriod('2026-12', withHoliday).endExclusive, '2026-12-25')
   assert.equal(getBudgetMonth('2026-12-25', withHoliday), '2027-01')
+})
+
+test('Calendar holidays move the fourth working day like configured ones', () => {
+  const budget = { incomes: [], cycle: { cutoff: 'fourth-business-day', holidays: [], updatedAt: 1 } }
+  const cycle = withCalendarHolidays(budget, ['2026-12-31']).cycle
+  assert.equal(getMonthPeriod('2026-12', cycle).endExclusive, '2026-12-25')
+  assert.equal(getBudgetMonth('2026-12-25', cycle), '2027-01')
+})
+
+test('withCalendarHolidays merges without duplicates and keeps the budget when there is nothing to add', () => {
+  const budget = { incomes: [], cycle: { cutoff: 'day-25', holidays: ['2026-12-08'], updatedAt: 1 } }
+  assert.deepEqual(withCalendarHolidays(budget, ['2026-12-25', '2026-12-08']).cycle.holidays, ['2026-12-08', '2026-12-25'])
+  assert.equal(withCalendarHolidays(budget, []), budget)
+  assert.deepEqual(withCalendarHolidays({ incomes: [] }, ['2026-12-08']).cycle, { ...defaultMonthCycle, holidays: ['2026-12-08'] })
 })
 
 test('One-off income contributes to available balance and never to monthly income', () => {

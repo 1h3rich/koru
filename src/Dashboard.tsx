@@ -55,9 +55,11 @@ interface DashboardProps {
   theme: ThemePreference
   onThemeChange: (theme: ThemePreference) => void
   onLogout: () => void
+  ownHolidays: string[]
+  calendarHolidays: string[]
 }
 
-export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt, onCancelIncomeReceipt, transactionDraft, onTransactionDraftChange, onImportCsv, onDelete, onUpdate, reserveMovements, syncStatus, feedback, onAddReserveMovement, onDeleteReserveMovement, onUpdateReserveMovement, loans, fixedExpenses, monthlyBudget, onSaveMonthlyBudget, today, futureSavings, onSaveFutureSavings, onSaveLoan, onDeleteLoan, onSaveFixedExpense, onDeleteFixedExpense, onImportBackup, onAdjustBalance, theme, onThemeChange, onLogout }: DashboardProps) {
+export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt, onCancelIncomeReceipt, transactionDraft, onTransactionDraftChange, onImportCsv, onDelete, onUpdate, reserveMovements, syncStatus, feedback, onAddReserveMovement, onDeleteReserveMovement, onUpdateReserveMovement, loans, fixedExpenses, monthlyBudget, onSaveMonthlyBudget, today, futureSavings, onSaveFutureSavings, onSaveLoan, onDeleteLoan, onSaveFixedExpense, onDeleteFixedExpense, onImportBackup, onAdjustBalance, theme, onThemeChange, onLogout, ownHolidays, calendarHolidays }: DashboardProps) {
   const [filter, setFilter] = useState<Filter>('all')
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -258,7 +260,7 @@ export default function Dashboard({ transactions, onAdd, onConfirmIncomeReceipt,
                 </ul>
               </details>
             )}
-            <MonthsPanel budget={monthlyBudget} today={today} transactions={ledger} reserveMovements={reserveMovements} onSave={onSaveMonthlyBudget} onConfirm={onConfirmIncomeReceipt} onUndo={onCancelIncomeReceipt} />
+            <MonthsPanel budget={monthlyBudget} today={today} transactions={ledger} reserveMovements={reserveMovements} onSave={onSaveMonthlyBudget} onConfirm={onConfirmIncomeReceipt} onUndo={onCancelIncomeReceipt} ownHolidays={ownHolidays} calendarHolidays={calendarHolidays} />
             <TransactionForm today={today} onAdd={onAdd} savedDraft={transactionDraft} onDraftChange={onTransactionDraftChange} />
             <CsvImportPanel onImport={onImportCsv} />
             <ReservesPanel

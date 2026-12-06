@@ -367,6 +367,8 @@ export default function App() {
       theme={theme}
       onThemeChange={changeTheme}
       onLogout={logout}
+      ownHolidays={monthlyBudget.cycle?.holidays ?? []}
+      calendarHolidays={[]}
     />
   )
 }

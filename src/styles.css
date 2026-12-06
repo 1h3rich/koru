@@ -1118,6 +1118,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .month-cycle-settings > :not(summary) { margin-top: 10px; }
 .month-holidays ul, .fixed-payment-notices ul { display: grid; padding: 0; margin: 0; list-style: none; }
 .month-holidays li, .fixed-payment-notices li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: .82rem; }
+.holiday-source { color: var(--muted); font-size: .76rem; }
 .month-holidays li button { color: var(--red); }
 .month-holidays li svg { width: 16px; }
 .fixed-payment-period { grid-template-columns: minmax(0, 1fr) auto; margin: 16px 0 12px; }

@@ -95,6 +95,13 @@ function dayKey(date: Date) {
   return date.toISOString().slice(0, 10)
 }
 
+/** Adds the calendar's holidays to the cycle so they count exactly like ones set in «Meses». */
+export function withCalendarHolidays(budget: MonthlyBudget, holidays: string[]): MonthlyBudget {
+  if (holidays.length === 0) return budget
+  const cycle = budget.cycle ?? defaultMonthCycle
+  return { ...budget, cycle: { ...cycle, holidays: [...new Set([...cycle.holidays, ...holidays])].sort() } }
+}
+
 export function moveMonth(month: string, offset: number) {
   const date = monthDate(month)
   date.setUTCMonth(date.getUTCMonth() + offset)

@@ -17,9 +17,13 @@ interface Props {
   onSave: (changes: MonthlyBudget, message: string) => boolean
   onConfirm: (request: ConfirmIncomeReceipt) => boolean
   onUndo: (id: string) => boolean
+  /** Holidays set here in «Meses» (budget.cycle may also include calendar ones). */
+  ownHolidays: string[]
+  /** Holidays marked in the calendar: listed but only removable from the calendar. */
+  calendarHolidays: string[]
 }
 
-export default function MonthsPanel({ budget, today, transactions, reserveMovements, onSave, onConfirm, onUndo }: Props) {
+export default function MonthsPanel({ budget, today, transactions, reserveMovements, onSave, onConfirm, onUndo, ownHolidays, calendarHolidays }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const cycle = budget.cycle ?? defaultMonthCycle
   const month = selected ?? getBudgetMonth(today, cycle)
@@ -52,23 +56,26 @@ export default function MonthsPanel({ budget, today, transactions, reserveMoveme
         </dl>
         <MonthlyIncomeSources key={month} month={month} today={today} sources={sources} transactions={transactions} receipts={summary.receipts} onSave={onSave} onConfirm={onConfirm} onUndo={onUndo} />
         {sources.length === 0 && <p className="monthly-income-note">Añade una nómina o un ingreso extra. Cuando lo cobres, podrás registrarlo o vincularlo con un movimiento existente.</p>}
-        <CycleSettings cycle={cycle} showHolidays={sources.some((source) => source.payday === 'fourth-business-day')} onSave={onSave} />
+        <CycleSettings cycle={cycle} ownHolidays={ownHolidays} calendarHolidays={calendarHolidays} showHolidays={sources.some((source) => source.payday === 'fourth-business-day')} onSave={onSave} />
       </div>
     </details>
   )
 }
 
-function CycleSettings({ cycle, showHolidays, onSave }: Pick<Props, 'onSave'> & { cycle: MonthCycle, showHolidays: boolean }) {
+function CycleSettings({ cycle, ownHolidays, calendarHolidays, showHolidays, onSave }: Pick<Props, 'onSave' | 'ownHolidays' | 'calendarHolidays'> & { cycle: MonthCycle, showHolidays: boolean }) {
   const [holiday, setHoliday] = useState('')
+  const fromCalendar = new Set(calendarHolidays)
+  const listed = [...new Set([...ownHolidays, ...calendarHolidays])].sort()
+  const alreadyListed = listed.includes(holiday)
 
   function saveCycle(changes: Partial<MonthCycle>) {
-    return onSave({ incomes: [], cycle: { ...cycle, ...changes, updatedAt: Math.max(Date.now(), cycle.updatedAt + 1) } }, 'Ciclo mensual guardado')
+    return onSave({ incomes: [], cycle: { ...cycle, holidays: ownHolidays, ...changes, updatedAt: Math.max(Date.now(), cycle.updatedAt + 1) } }, 'Ciclo mensual guardado')
   }
 
   function addHoliday(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!holiday || cycle.holidays.includes(holiday)) return
-    if (saveCycle({ holidays: [...cycle.holidays, holiday].sort() })) setHoliday('')
+    if (!holiday || alreadyListed) return
+    if (saveCycle({ holidays: [...ownHolidays, holiday].sort() })) setHoliday('')
   }
 
   return (
@@ -91,18 +98,20 @@ function CycleSettings({ cycle, showHolidays, onSave }: Pick<Props, 'onSave'> & 
             <label htmlFor="month-holiday">Fecha del festivo</label>
             <input id="month-holiday" type="date" min="1900-01-01" max="9998-12-31" value={holiday} onChange={(event) => setHoliday(event.target.value)} required />
           </div>
-          <button className="secondary-button" type="submit" disabled={!holiday || cycle.holidays.includes(holiday)}>Añadir festivo</button>
-          {cycle.holidays.length > 0 && (
+          <button className="secondary-button" type="submit" disabled={!holiday || alreadyListed}>Añadir festivo</button>
+          {listed.length > 0 && (
             <ul role="list" aria-label="Festivos excluidos">
-              {cycle.holidays.map((date) => (
+              {listed.map((date) => (
                 <li key={date}>
                   <time dateTime={date}>{displayDate(date)}</time>
-                  <button type="button" className="icon-button" aria-label={`Quitar festivo del ${displayDate(date)}`} onClick={() => saveCycle({ holidays: cycle.holidays.filter((item) => item !== date) })}><TrashIcon /></button>
+                  {ownHolidays.includes(date)
+                    ? <button type="button" className="icon-button" aria-label={`Quitar festivo del ${displayDate(date)}`} onClick={() => saveCycle({ holidays: ownHolidays.filter((item) => item !== date) })}><TrashIcon /></button>
+                    : fromCalendar.has(date) && <small className="holiday-source">del calendario</small>}
                 </li>
               ))}
             </ul>
           )}
-          {holiday && cycle.holidays.includes(holiday) && <p role="status">Ese festivo ya está añadido.</p>}
+          {holiday && alreadyListed && <p role="status">Ese festivo ya está añadido.</p>}
         </form>
       )}
     </details>
