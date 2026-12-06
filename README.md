@@ -35,6 +35,18 @@ En criptomonedas, cada movimiento admite «Sale» y «Llega». La diferencia se 
 
 Si el valor de un activo no cuadra con tu exchange, pulsa «Corregir» junto a ese activo en «Distribución cripto» (o «Corregir cripto» en la tarjeta Reservado) y escribe cuánto vale ahora. Koru guarda solo la diferencia como corrección de valor, sin tener que repetir movimientos.
 
+## Inicio y Calendario
+
+Después de la contraseña, Koru abre una pantalla de inicio con dos accesos: «Economía» (todo lo anterior) y «Calendario». Cada área tiene un botón «Inicio» para volver.
+
+El Calendario se abre en los próximos 5 días, desde hoy y con fines de semana incluidos. Cada día dice si trabajas y cuántas horas tienes de centro y de empresa, o por qué no trabajas: festivo, vacaciones o fin de semana. Al tocar un día se abre su ficha con el tipo de día, las horas de centro y de empresa, «Qué hice», notas y tareas. «Día anterior» y «Día siguiente» guardan antes de cambiar de día.
+
+Al marcar un día como Trabajo se aplica la jornada por defecto, que puedes cambiar en «Jornada por defecto». Con «Varios días» aplicas un tipo y unas horas a un rango, por defecto solo de lunes a viernes. Los días que ya tienen otro tipo se omiten salvo que marques «Sobrescribir». Esta opción nunca toca los registros, las notas ni las tareas.
+
+«Mes» muestra la cuadrícula del mes con sus totales. «Resumen» cuenta los días trabajados, festivos, vacaciones y horas de una semana, un mes o un rango, lista lo apuntado día a día y permite copiarlo como texto.
+
+Los festivos del calendario cuentan en «Meses» igual que los añadidos allí, también para el corte del cuarto día hábil y la fecha de cobro. En la lista de «Meses» aparecen como «del calendario» y se quitan desde el calendario. El calendario viaja en la misma copia cifrada que el resto y se incluye en las copias de seguridad.
+
 ## Comprobaciones
 
 `npm test` verifica el filtro de signos, 94 valores, respuestas incompletas, tickets y fórmulas del presupuesto. `npm run build` y `npm run lint` comprueban tipos, compilación y estilo. Las pruebas usan respuestas controladas y datos propios; no acreditan la precisión de Gemini para cualquier fotografía.
