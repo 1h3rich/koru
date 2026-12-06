@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { FeedbackToast, SyncBadge } from './AppChrome'
+import CalendarBulkEdit from './CalendarBulkEdit'
 import CalendarDaySheet from './CalendarDaySheet'
+import CalendarSummaryView from './CalendarSummaryView'
 import { addDays, dayStatusText, formatDayLabel, formatHours, hasContent, hoursInputText, monthRange, parseHoursInput, summarize, upcomingDays, validCalendarSettings } from './calendar'
 import { ChevronLeftIcon, ChevronRightIcon, HomeIcon } from './Icons'
 import MonthPicker from './MonthPicker'
@@ -75,6 +77,10 @@ export default function CalendarView({ days, settings, today, syncStatus, feedba
             }}
             onClose={() => setOpenDate(null)}
           />
+        ) : view === 'bulk' ? (
+          <CalendarBulkEdit days={days} settings={settings} today={today} onSave={saveDays} onBack={() => setView('upcoming')} />
+        ) : view === 'summary' ? (
+          <CalendarSummaryView days={days} today={today} onBack={() => setView('upcoming')} />
         ) : view === 'month' ? (
           <MonthView days={days} month={month} today={today} onMonthChange={setMonth} onOpen={setOpenDate} onBack={() => setView('upcoming')} />
         ) : (
