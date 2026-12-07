@@ -77,6 +77,33 @@ export function mergeCalendarDays(first: CalendarDay[], second: CalendarDay[], d
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
+export interface CalendarImport {
+  days: CalendarDay[]
+  added: number
+  updated: number
+}
+
+/**
+ * Reads days from a Koru backup (or a bare list of days) and merges them in.
+ * A day already in Koru stays unless the file's copy is newer. Returns null when
+ * the file holds no valid calendar days.
+ */
+export function importCalendarDays(current: CalendarDay[], file: unknown): CalendarImport | null {
+  const incoming = Array.isArray(file) ? file : (file && typeof file === 'object' ? (file as { calendarDays?: unknown }).calendarDays : undefined)
+  if (!Array.isArray(incoming) || incoming.length === 0 || !incoming.every(validCalendarDay)) return null
+  const byId = new Map(current.map((day) => [day.id, day]))
+  let added = 0
+  let updated = 0
+  for (const day of incoming) {
+    const existing = byId.get(day.id)
+    if (!existing) added += 1
+    else if (day.updatedAt > existing.updatedAt) updated += 1
+    else continue
+    byId.set(day.id, day)
+  }
+  return { days: [...byId.values()].sort((a, b) => a.date.localeCompare(b.date)), added, updated }
+}
+
 export function calendarHolidays(days: CalendarDay[]): string[] {
   return days.filter((day) => day.kind === 'holiday').map((day) => day.date).sort()
 }

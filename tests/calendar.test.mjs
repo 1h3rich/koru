@@ -26,6 +26,7 @@ import {
   validCalendarDay,
   validCalendarSettings,
   withKind,
+  importCalendarDays,
 } from '../src/calendar.ts'
 
 const day = (date, extra = {}) => ({ ...emptyDay(date, 1), ...extra })
@@ -278,4 +279,23 @@ test('applyBulkEdit handles a full year quickly', () => {
   const result = applyBulkEdit([], bulk({ from: '2027-01-01', to: '2027-12-31', weekdaysOnly: false }), DEFAULT_CALENDAR_SETTINGS, 99)
   assert.equal(result.days.length, 365)
   assert.ok(Date.now() - started < 500)
+})
+
+test('importCalendarDays adds new days and keeps days already written', () => {
+  const mine = work('2026-12-07', 4, 4, { workLog: 'Reunión', updatedAt: 50 })
+  const file = { version: 1, transactions: [], calendarDays: [day('2026-12-07', { kind: 'holiday', updatedAt: 10 }), day('2026-12-08', { kind: 'holiday', updatedAt: 10 })] }
+  const result = importCalendarDays([mine], file)
+  assert.deepEqual(result.days.map((item) => item.date), ['2026-12-07', '2026-12-08'])
+  assert.equal(result.days[0], mine)
+  assert.deepEqual({ added: result.added, updated: result.updated }, { added: 1, updated: 0 })
+})
+
+test('importCalendarDays updates older days, takes a bare list, and rejects bad files', () => {
+  const old = work('2026-12-09', 4, 4, { updatedAt: 5 })
+  const newer = work('2026-12-09', 0, 8, { updatedAt: 9 })
+  const result = importCalendarDays([old], [newer])
+  assert.deepEqual({ added: result.added, updated: result.updated, company: result.days[0].companyHours }, { added: 0, updated: 1, company: 8 })
+  assert.equal(importCalendarDays([], { calendarDays: [{ id: 'x', date: 'x' }] }), null)
+  assert.equal(importCalendarDays([], { transactions: [] }), null)
+  assert.equal(importCalendarDays([], 'nope'), null)
 })

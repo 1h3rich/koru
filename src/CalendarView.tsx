@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { FeedbackToast, SyncBadge } from './AppChrome'
 import CalendarBulkEdit from './CalendarBulkEdit'
 import CalendarDaySheet from './CalendarDaySheet'
 import CalendarSummaryView from './CalendarSummaryView'
-import { addDays, dayVerdict, formatDayLabel, formatHours, hasContent, hoursInputText, monthRange, parseHoursInput, summarize, upcomingDays, validCalendarSettings } from './calendar'
+import { addDays, dayVerdict, formatDayLabel, formatHours, hasContent, hoursInputText, importCalendarDays, monthRange, parseHoursInput, summarize, upcomingDays, validCalendarSettings } from './calendar'
 import { ChevronLeftIcon, ChevronRightIcon, HomeIcon } from './Icons'
 import type { AppFeedback, CalendarDay, CalendarDayKind, CalendarSettings, SyncStatus } from './types'
 
@@ -84,19 +84,20 @@ export default function CalendarView({ days, settings, today, syncStatus, feedba
         ) : view === 'month' ? (
           <MonthView days={days} month={month} today={today} onMonthChange={setMonth} onOpen={setOpenDate} onBack={() => setView('upcoming')} />
         ) : (
-          <UpcomingView days={days} today={today} settings={settings} onOpen={setOpenDate} onView={setView} onSaveSettings={(next) => onSave(days, next, 'Jornada por defecto guardada')} />
+          <UpcomingView days={days} today={today} settings={settings} onOpen={setOpenDate} onView={setView} onSaveDays={saveDays} onSaveSettings={(next) => onSave(days, next, 'Jornada por defecto guardada')} />
         )}
       </main>
     </div>
   )
 }
 
-function UpcomingView({ days, today, settings, onOpen, onView, onSaveSettings }: {
+function UpcomingView({ days, today, settings, onOpen, onView, onSaveDays, onSaveSettings }: {
   days: CalendarDay[]
   today: string
   settings: CalendarSettings
   onOpen: (date: string) => void
   onView: (view: View) => void
+  onSaveDays: (days: CalendarDay[], message: string) => boolean
   onSaveSettings: (settings: CalendarSettings) => boolean
 }) {
   return (
@@ -133,7 +134,10 @@ function UpcomingView({ days, today, settings, onOpen, onView, onSaveSettings }:
         <button type="button" className="secondary-button" onClick={() => onView('bulk')}>Varios días</button>
         <button type="button" className="secondary-button" onClick={() => onView('summary')}>Resumen</button>
       </div>
-      <DefaultHoursSettings settings={settings} onSave={onSaveSettings} />
+      <div className="calendar-panels">
+        <DefaultHoursSettings settings={settings} onSave={onSaveSettings} />
+        <ImportDays days={days} onSave={onSaveDays} />
+      </div>
     </section>
   )
 }
@@ -172,6 +176,49 @@ function DefaultHoursSettings({ settings, onSave }: { settings: CalendarSettings
         {error && <p className="calendar-error" role="alert">{error}</p>}
         <button type="submit" className="secondary-button">Guardar jornada</button>
       </form>
+    </details>
+  )
+}
+
+function ImportDays({ days, onSave }: { days: CalendarDay[], onSave: (days: CalendarDay[], message: string) => boolean }) {
+  const [message, setMessage] = useState('')
+  const [failed, setFailed] = useState(false)
+
+  async function pick(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    let result: ReturnType<typeof importCalendarDays>
+    try {
+      result = importCalendarDays(days, JSON.parse(await file.text()))
+    } catch {
+      result = null
+    }
+    if (!result) {
+      setFailed(true)
+      setMessage('Ese archivo no tiene días de Kalendario válidos.')
+      return
+    }
+    const changed = result.added + result.updated
+    setFailed(false)
+    if (changed === 0) {
+      setMessage('Todos esos días ya estaban en Kalendario.')
+      return
+    }
+    const text = `${changed} ${changed === 1 ? 'día importado' : 'días importados'}`
+    if (onSave(result.days, text)) setMessage(`${text}. Los días que ya tenías se han mantenido.`)
+  }
+
+  return (
+    <details className="calendar-settings">
+      <summary><span>Importar días</span> <span className="calendar-settings-value">Desde un archivo .json</span></summary>
+      <div className="calendar-import">
+        <p>Añade los días de un horario o de una copia de Koru. Solo toca Kalendario y no cambia los días que ya tienes.</p>
+        <input id="calendar-import-file" className="visually-hidden" type="file" accept="application/json,.json" onChange={pick} />
+        <label htmlFor="calendar-import-file" className="secondary-button">Elegir archivo</label>
+        {message && <p className={failed ? 'calendar-error' : undefined} role={failed ? 'alert' : 'status'}>{message}</p>}
+      </div>
     </details>
   )
 }
