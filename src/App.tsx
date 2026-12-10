@@ -3,6 +3,7 @@ import AuthScreen from './AuthScreen'
 import type { BackupData } from './BackupPanel'
 import Dashboard from './Dashboard'
 import HomeScreen from './HomeScreen'
+import ProjectsView from './ProjectsView'
 import CalendarView from './CalendarView'
 import { calendarHolidays, dayVerdict, upcomingDays } from './calendar'
 import { removedIds } from './syncDeletions'
@@ -35,7 +36,7 @@ function localDate() {
   return `${year}-${month}-${day}`
 }
 
-type Area = 'home' | 'economy' | 'calendar'
+type Area = 'home' | 'economy' | 'calendar' | 'projects'
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState(isSessionOpen)
@@ -388,6 +389,10 @@ export default function App() {
 
   if (!authenticated) {
     return <AuthScreen onAuthenticated={authenticatedWith} />
+  }
+
+  if (area === 'projects') {
+    return <ProjectsView onHome={() => setArea('home')} />
   }
 
   if (area === 'calendar') {

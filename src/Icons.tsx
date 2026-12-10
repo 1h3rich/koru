@@ -138,3 +138,7 @@ export function ChevronLeftIcon(props: IconProps) {
 export function ChevronRightIcon(props: IconProps) {
   return <svg {...base} {...props}><path d="m9 18 6-6-6-6" /></svg>
 }
+
+export function FolderIcon(props: IconProps) {
+  return <svg {...base} {...props}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" /></svg>
+}

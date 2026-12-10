@@ -1255,7 +1255,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 /* Home screen */
 .home-screen { max-width: 760px; margin: 0 auto; padding: 64px 28px 40px; }
 .home-screen h1 { margin: 0 0 28px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 400; letter-spacing: -.04em; }
-.home-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
 .home-card { min-height: 180px; display: grid; align-content: space-between; justify-items: start; gap: 10px; padding: 22px; color: var(--ink); text-align: left; border: 1px solid var(--line); border-radius: 20px; background: var(--white); box-shadow: var(--shadow); }
 .home-card:hover { border-color: var(--blue); }
 .home-card-icon { width: 44px; height: 44px; display: grid; place-items: center; color: var(--blue); border-radius: 14px; background: var(--blue-soft); }
@@ -1401,3 +1401,56 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .calendar-bulk .calendar-check input { flex: 0 0 20px; width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--blue); }
 .calendar-check { justify-content: flex-start; }
 .calendar-hint { margin: -6px 0 0; color: var(--muted); font-size: .8rem; }
+
+/* Proyektos: los proyectos de ~/Proyectos, servidos por Vitrina. */
+.projects-page { max-width: 1100px; margin: 0 auto; padding: 32px 28px 56px; }
+.projects-page h1 { margin: 0 0 18px; font-family: Georgia, "Times New Roman", serif; font-size: 2rem; font-weight: 400; letter-spacing: -.03em; }
+.projects-page h2 { margin: 30px 0 12px; font-size: 1rem; }
+.projects-page h2 small { color: var(--muted); font-weight: 600; }
+.projects-crumbs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 18px; color: var(--muted); font-size: .88rem; }
+.projects-crumbs button { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
+.projects-crumbs button + button::before { content: "/"; margin-right: 4px; color: var(--line); }
+.projects-crumbs button:hover { color: var(--blue); }
+.projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.project-card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 10px; color: var(--ink); text-align: left; cursor: pointer;
+  font: inherit; border: 1px solid var(--line); border-radius: 16px; background: var(--white); transition: .15s; }
+.project-card:hover { border-color: var(--blue); box-shadow: var(--shadow); transform: translateY(-2px); }
+.project-card small { color: var(--muted); font-size: .8rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.project-card.compact { flex-direction: row; align-items: center; gap: 8px; min-height: 48px; padding: 10px 14px; }
+.project-card.compact svg { width: 17px; color: var(--blue); flex: none; }
+.project-cover { aspect-ratio: 16 / 10; display: grid; place-items: center; overflow: hidden; margin-bottom: 4px; border-radius: 10px; background: var(--blue-soft); }
+.project-cover img { width: 100%; height: 100%; object-fit: cover; }
+.project-cover span { color: var(--blue); font-size: 1.8rem; font-weight: 750; opacity: .5; text-transform: uppercase; }
+.project-photos { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+.project-photo { flex: none; height: 170px; padding: 0; overflow: hidden; cursor: zoom-in; border: 1px solid var(--line); border-radius: 12px; background: none; }
+.project-photo img { display: block; height: 100%; }
+.project-drop { flex: none; width: 220px; min-height: 120px; display: grid; place-items: center; padding: 14px; color: var(--muted); font-size: .84rem;
+  text-align: center; cursor: pointer; border: 2px dashed var(--line); border-radius: 12px; }
+.project-drop:hover, .project-drop.over { color: var(--blue); border-color: var(--blue); background: var(--blue-soft); }
+.projects-empty { align-self: center; margin: 0; color: var(--muted); font-size: .9rem; }
+.project-files { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
+.project-files li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--line); }
+.project-files li:first-child { border-top: 0; }
+.project-files button { padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.project-files button:hover { color: var(--blue); }
+.project-files small { color: var(--muted); }
+.project-readme, .project-viewer pre { margin: 0; padding: 16px; overflow: auto; color: var(--ink); font-size: .82rem; line-height: 1.45; white-space: pre-wrap;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
+.projects-offline { max-width: 560px; padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: var(--white); }
+.projects-offline p { color: var(--muted); }
+.proton-status { color: var(--muted); font-size: .8rem; }
+.header-actions a.secondary-button { display: inline-flex; align-items: center; text-decoration: none; }
+.project-viewer { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 3vh 3vw; background: rgba(5, 12, 24, .55); }
+.project-viewer-box { width: min(1100px, 100%); height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
+.project-viewer-head { display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 18px; border-bottom: 1px solid var(--line); }
+.project-viewer-head a { margin-left: auto; color: var(--blue); font-size: .84rem; }
+.project-viewer-body { flex: 1; display: grid; overflow: auto; }
+.project-viewer-body img { max-width: 100%; max-height: 100%; margin: auto; }
+.project-viewer-body iframe { width: 100%; height: 100%; border: 0; }
+.project-viewer-body pre { border: 0; border-radius: 0; }
+.project-viewer-body .projects-empty { place-self: center; }
+@media (max-width: 720px) {
+  .projects-page { padding: 20px max(14px, env(safe-area-inset-right)) 32px max(14px, env(safe-area-inset-left)); }
+  .proton-status { display: none; }
+}

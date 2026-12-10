@@ -37,7 +37,7 @@ Si el valor de un activo no cuadra con tu exchange, pulsa «Corregir» junto a e
 
 ## Inicio y Kalendario
 
-Después de la contraseña, Koru abre una pantalla de inicio con dos accesos: «Economía» (todo lo anterior) y «Kalendario». Cada área tiene un botón «Inicio» para volver.
+Después de la contraseña, Koru abre una pantalla de inicio con tres accesos: «Economía» (todo lo anterior), «Kalendario» y «Proyektos». Cada área tiene un botón «Inicio» para volver.
 
 El Kalendario se abre en los próximos 5 días, desde hoy y con fines de semana incluidos. Cada día dice si trabajas y cuántas horas tienes de centro y de empresa, o por qué no trabajas: festivo, vacaciones o fin de semana. Al tocar un día se abre su ficha con el tipo de día, las horas de centro y de empresa, «Qué hice», notas y tareas. «Día anterior» y «Día siguiente» guardan antes de cambiar de día.
 
@@ -46,6 +46,12 @@ Al marcar un día como Trabajo se aplica la jornada por defecto, que puedes camb
 «Mes» muestra la cuadrícula del mes con sus totales. «Resumen» cuenta los días trabajados, festivos, vacaciones y horas de una semana, un mes o un rango, lista lo apuntado día a día y permite copiarlo como texto.
 
 Los festivos del calendario cuentan en «Meses» igual que los añadidos allí, también para el corte del cuarto día hábil y la fecha de cobro. En la lista de «Meses» aparecen como «del calendario» y se quitan desde el calendario. El calendario viaja en la misma copia cifrada que el resto y se incluye en las copias de seguridad.
+
+## Proyektos
+
+«Proyektos» muestra los proyectos de `~/Proyectos` (Personales, Clase y Profesionales): sus carpetas, código, PDF y capturas. Permite añadir fotos arrastrándolas, descargar una copia en zip y subirla a Proton Drive.
+
+No guarda nada en Koru: pide los datos a **Vitrina**, un servidor local que corre en el ordenador de Rich (`http://localhost:8770`, código en `~/Proyectos/ProyectosPersonales/vitrina`). Por eso sólo funciona en ese ordenador. En cualquier otro sitio, por ejemplo en el móvil, muestra un aviso. La primera vez, Chrome pregunta si Koru puede acceder a la red local; hay que permitirlo. Vitrina sólo atiende a `koru.onl`, `koru-rho.vercel.app` y `localhost:5173`.
 
 ## Comprobaciones
 

@@ -1,5 +1,5 @@
 import { FeedbackToast, SyncBadge } from './AppChrome'
-import { CalendarIcon, LogoutIcon, WalletIcon } from './Icons'
+import { CalendarIcon, FolderIcon, LogoutIcon, WalletIcon } from './Icons'
 import type { AppFeedback, SyncStatus } from './types'
 
 const currency = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
@@ -9,7 +9,7 @@ interface Props {
   todayStatus: string
   syncStatus: SyncStatus
   feedback: AppFeedback | null
-  onOpen: (area: 'economy' | 'calendar') => void
+  onOpen: (area: 'economy' | 'calendar' | 'projects') => void
   onLogout: () => void
 }
 
@@ -40,6 +40,11 @@ export default function HomeScreen({ balance, todayStatus, syncStatus, feedback,
             <span className="home-card-icon" aria-hidden="true"><CalendarIcon /></span>
             <span className="home-card-title">Kalendario</span>
             <span className="home-card-detail">Hoy: {todayStatus}</span>
+          </button>
+          <button type="button" className="home-card" onClick={() => onOpen('projects')}>
+            <span className="home-card-icon" aria-hidden="true"><FolderIcon /></span>
+            <span className="home-card-title">Proyektos</span>
+            <span className="home-card-detail">Sólo en tu ordenador</span>
           </button>
         </div>
       </main>
