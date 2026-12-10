@@ -21,8 +21,10 @@ export default function ProtonButton() {
   }
 
   let text = ''
-  if (status?.activo) text = `Subiendo ${status.hechos}/${status.total}: ${status.actual}`
+  if (status?.automatica) text = 'Copia automática en marcha…'
+  else if (status?.activo) text = `Subiendo ${status.hechos}/${status.total}: ${status.actual}`
   else if (status?.fin) text = status.errores.length ? `Subida con ${status.errores.length} error(es)` : `Subida completa (${status.fin})`
+  else if (status?.ultima) text = `Última copia: ${status.ultima}`
 
   return (
     <>

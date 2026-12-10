@@ -13,7 +13,7 @@ export interface ProjectFolder {
   carpetas: ProjectCard[]
   archivos: ProjectFile[]
 }
-export interface ProtonStatus { activo: boolean; total: number; hechos: number; actual: string; errores: string[]; fin: string | null }
+export interface ProtonStatus { activo: boolean; total: number; hechos: number; actual: string; errores: string[]; fin: string | null; ultima?: string | null; automatica?: boolean }
 
 const query = (ruta: string) => `ruta=${encodeURIComponent(ruta)}`
 export const fileUrl = (ruta: string) => `${VITRINA}/archivo?${query(ruta)}`
