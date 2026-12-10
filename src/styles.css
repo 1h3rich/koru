@@ -1454,3 +1454,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   .projects-page { padding: 20px max(14px, env(safe-area-inset-right)) 32px max(14px, env(safe-area-inset-left)); }
   .proton-status { display: none; }
 }
+.projects-crumbs { align-items: center; }
+.projects-crumbs .projects-back { display: inline-flex; align-items: center; gap: 2px; margin-right: 10px; padding: 5px 12px 5px 6px;
+  color: var(--ink); font-weight: 650; border: 1px solid var(--line); border-radius: 999px; background: var(--white); }
+.projects-crumbs .projects-back svg { width: 16px; }
+.projects-crumbs .projects-back + button::before { content: none; }

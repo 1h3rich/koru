@@ -1,5 +1,5 @@
-import { useEffect, useState, type DragEvent } from 'react'
-import { FolderIcon, HomeIcon } from './Icons'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { ChevronLeftIcon, FolderIcon, HomeIcon } from './Icons'
 import ProjectFileViewer from './ProjectFileViewer'
 import ProtonButton from './ProtonButton'
 import {
@@ -72,6 +72,21 @@ export default function ProjectsView({ onHome }: { onHome: () => void }) {
   const [reloads, setReloads] = useState(0)
   const load = () => setReloads((count) => count + 1)
 
+  // Cada carpeta es una entrada del historial: el botón Atrás del navegador o del móvil
+  // sube de carpeta, y desde la portada de Proyektos vuelve al inicio de Koru.
+  const go = (ruta: string) => { window.history.pushState({ proyektos: ruta }, ''); setPath(ruta) }
+  const goHome = useRef(onHome)
+  useEffect(() => { goHome.current = onHome })
+  useEffect(() => {
+    window.history.pushState({ proyektos: '' }, '')
+    const onBack = (event: PopStateEvent) => {
+      if (event.state && 'proyektos' in event.state) setPath(event.state.proyektos)
+      else goHome.current()
+    }
+    window.addEventListener('popstate', onBack)
+    return () => window.removeEventListener('popstate', onBack)
+  }, [])
+
   useEffect(() => {
     let stale = false // si cambias de carpeta antes de que llegue la respuesta, se descarta
     const request = path
@@ -109,9 +124,12 @@ export default function ProjectsView({ onHome }: { onHome: () => void }) {
       <main className="projects-page">
         {parts.length > 0 && (
           <nav className="projects-crumbs" aria-label="Ruta">
-            <button type="button" onClick={() => setPath('')}>Proyektos</button>
+            <button type="button" className="projects-back" onClick={() => go(parts.slice(0, -1).join('/'))}>
+              <ChevronLeftIcon /> Atrás
+            </button>
+            <button type="button" onClick={() => go('')}>Proyektos</button>
             {parts.map((part, index) => (
-              <button key={index} type="button" onClick={() => setPath(parts.slice(0, index + 1).join('/'))}>
+              <button key={index} type="button" onClick={() => go(parts.slice(0, index + 1).join('/'))}>
                 {index === 0 ? shortName(part) : part}
               </button>
             ))}
@@ -130,7 +148,7 @@ export default function ProjectsView({ onHome }: { onHome: () => void }) {
         {!error && !path && categories?.map((category) => (
           <section key={category.ruta}>
             <h2>{shortName(category.nombre)} <small>{category.proyectos.length}</small></h2>
-            <ProjectGrid items={category.proyectos} onOpen={setPath} />
+            <ProjectGrid items={category.proyectos} onOpen={go} />
           </section>
         ))}
 
@@ -138,7 +156,7 @@ export default function ProjectsView({ onHome }: { onHome: () => void }) {
           <>
             <h1>{current.nombre}</h1>
             <PhotoStrip folder={current} onOpen={openPhoto} onUploaded={load} />
-            {current.carpetas.length > 0 && <><h2>Carpetas</h2><ProjectGrid items={current.carpetas} compact onOpen={setPath} /></>}
+            {current.carpetas.length > 0 && <><h2>Carpetas</h2><ProjectGrid items={current.carpetas} compact onOpen={go} /></>}
             {current.archivos.length > 0 && (
               <>
                 <h2>Archivos</h2>
